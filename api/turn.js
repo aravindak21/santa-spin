@@ -1,4 +1,5 @@
-// Sign in with name + PIN. Returns your result if you've drawn, otherwise the names still on the wheel.
+// Sign in with name + PIN. Returns your result if you've drawn. It never says who is still available,
+// so nobody can work out pairs by watching names disappear.
 import { send, wrap, body, loadGroup, checkPin, doneSet } from "./_lib.js";
 export default wrap(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "METHOD" });
@@ -10,7 +11,5 @@ export default wrap(async (req, res) => {
   if (!["ok", "set"].includes(pinState)) return send(res, 403, { error: pinState.toUpperCase() });
   const done = await doneSet(code);
   if (done.includes(i)) return send(res, 200, { pin: pinState, done: true, target: g.target[i] });
-  const taken = new Set(done.map(d => g.target[d]));
-  const pool = g.names.map((_, k) => k).filter(k => k !== i && !taken.has(k));
-  send(res, 200, { pin: pinState, done: false, pool });
+  send(res, 200, { pin: pinState, done: false });
 });

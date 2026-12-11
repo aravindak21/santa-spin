@@ -10,4 +10,6 @@ A Secret Santa wheel for a group on different phones. The organiser enters the n
 2. In the Vercel project: **Storage → Upstash for Redis (free) → Create → Connect** to the project.
 3. Redeploy. Open the site, tap *Start a new Secret Santa*, and share the group link.
 
+The organiser is one of the players: they can reset a forgotten PIN (only before that person spins) but can never see the pairs.
+
 Optional: set `PIN_SALT` to any random text in the project's environment variables.

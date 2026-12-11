@@ -35,7 +35,6 @@ export function wrap(handler) {
   };
 }
 export function newCode() { let s = ""; for (let i = 0; i < 6; i++) s += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]; return s; }
-export const newSecret = () => crypto.randomBytes(12).toString("hex");
 
 // The whole draw is made once, at creation: a uniformly random derangement (nobody gets themselves,
 // everybody is picked exactly once). Spinning only reveals it, so two people spinning at the same
