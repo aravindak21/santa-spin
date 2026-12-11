@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#004B23">
+<title>Santa Spin · Secret Santa Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Santa Spin. Brand: #C1121F red, #004B23 green, #FFFFFF white; gold only for metal (stars, pegs, bulbs).
+   Duolingo feel: chunky buttons with a solid lip, Sprucey the tree mascot, bold type, progress bar.
+   Forest feel: each person is a tree that lights up once they've drawn. */
+:root{--red:#C1121F;--red-d:#8a0c16;--green:#004B23;--green-d:#00331a;--green-t:#e3f1e8;--white:#fff;--ink:#0f2a1a;--muted:#5d7466;--line:#d6e5db;--gold:#f5c542;
+  --spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{font-family:Nunito,system-ui,sans-serif;font-weight:700;color:var(--ink);background:var(--green);overflow-x:hidden;
+  background-image:radial-gradient(circle at 50% 30%,#0b7a3c 0,transparent 60%),radial-gradient(circle at 10% 100%,#0a6b36 0,transparent 40%)}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input{font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#snow{z-index:0}#fx{z-index:20}
+.app{position:relative;z-index:1;max-width:560px;margin:0 auto;min-height:100dvh;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;color:#fff;margin-bottom:12px}
+.logo{font-family:"Mountains of Christmas",Nunito,cursive;font-size:30px;line-height:1;text-shadow:0 3px 0 var(--green-d)}
+.logo b{color:#ff6b74}
+.top .sp{flex:1}
+.ibtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#ffffff1f;border:2px solid #ffffff33;color:#fff}
+.ibtn svg{width:22px;height:22px}
+.pill{font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:#f5c54233;border:2px solid #f5c54266;color:#ffe9a6;padding:5px 9px;border-radius:99px;white-space:nowrap}
+.card{background:#fff;border-radius:24px;padding:20px;box-shadow:0 6px 0 #00000033;position:relative}
+.card+.card{margin-top:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:14px 20px;border-radius:16px;
+  font-weight:900;font-size:17px;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--red);box-shadow:0 5px 0 var(--red-d);transition:transform .08s,box-shadow .08s,opacity .2s}
+.btn:active{transform:translateY(5px);box-shadow:0 0 0 var(--red-d)}
+.btn.green{background:#18a558;box-shadow:0 5px 0 #0d7a3e}.btn.green:active{box-shadow:none}
+.btn.white{background:#fff;color:var(--green);box-shadow:0 5px 0 #c9d8ce}.btn.white:active{box-shadow:none}
+.btn.ghost{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 2px var(--line);min-height:50px;font-size:15px}
+.btn.ghost.light{color:#fff;box-shadow:inset 0 0 0 2px #ffffff55}
+.btn.ghost:active{transform:translateY(2px)}
+.btn.small{min-height:44px;font-size:14px;padding:10px 14px;width:auto}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.stack{display:flex;flex-direction:column;gap:12px}
+h1{font-size:26px;font-weight:900;line-height:1.15}
+h2{font-size:21px;font-weight:900;line-height:1.2}
+.sub{color:var(--muted);font-weight:700;font-size:15px}
+.white-t{color:#fff}
+.screen{animation:slide .45s var(--out)}
+@keyframes slide{from{opacity:0;transform:translateY(16px)}}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+
+/* Sprucey */
+.mascot-row{display:flex;align-items:flex-end;gap:10px;margin:2px 0 14px}
+.mascot{width:88px;flex-shrink:0;animation:bob 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-2deg)}}
+.bubble{position:relative;background:#fff;border-radius:18px;padding:12px 14px;font-size:16px;font-weight:800;box-shadow:0 4px 0 #00000026;margin-bottom:26px;flex:1}
+.bubble::after{content:"";position:absolute;left:-9px;bottom:16px;border:10px solid transparent;border-right-color:#fff;border-left:0}
+
+/* setup */
+.counter{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:18px;background:var(--green-t);margin:14px 0}
+.counter .n{font-size:40px;font-weight:900;color:var(--green);min-width:64px;text-align:center}
+.counter small{display:block;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;text-align:center}
+.step{width:56px;height:56px;border-radius:16px;font-size:30px;font-weight:900;color:#fff;background:var(--green);box-shadow:0 5px 0 var(--green-d)}
+.step:active{transform:translateY(5px);box-shadow:none}
+.names{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.nm{display:flex;align-items:center;gap:10px;animation:pop .35s var(--spring)}
+.nm .num{width:34px;height:34px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:var(--red);color:#fff;font-weight:900;font-size:14px}
+.nm:nth-child(even) .num{background:var(--green)}
+.field{width:100%;height:52px;border-radius:14px;border:2px solid var(--line);border-bottom-width:4px;padding:0 14px;font-weight:800;font-size:17px;color:var(--ink);background:#fbfdfb;outline:none;transition:border-color .2s}
+.nm .field{flex:1;min-width:0}
+.field:focus{border-color:#18a558}
+.field.bad{border-color:var(--red);animation:shake .35s}
+.err{color:var(--red);font-size:14px;min-height:1.2em}
+
+/* share */
+.linkbox{display:flex;gap:8px;align-items:center;background:var(--green-t);border-radius:14px;padding:8px 8px 8px 14px}
+.linkbox code{flex:1;min-width:0;font:800 14px/1.3 ui-monospace,Menlo,monospace;color:var(--green);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code-big{font:900 34px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:var(--red);text-align:center;padding:6px 0}
+.warn{background:#fff6e0;border-radius:14px;padding:12px 14px;font-size:14px;color:#6b4e00}
+
+/* forest + progress */
+.prog{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bar{flex:1;height:18px;border-radius:99px;background:#ffffff2e;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(#ff5a64,var(--red));box-shadow:inset 0 -5px 0 #0000001f,inset 0 4px 0 #ffffff40;transition:width .8s var(--spring)}
+.prog b{color:#fff;font-size:15px;white-space:nowrap}
+.forest{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 8px;margin:6px 0 14px}
+.tree{width:88px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px 8px;border-radius:20px;background:#ffffff14;border:2px solid #ffffff2e;border-bottom-width:5px;transition:transform .2s;color:#fff}
+.tree.done{background:#ffffff26;border-color:#f5c54299}
+.tree.me{border-color:#fff}
+.tree:active{transform:scale(.94)}
+.tree svg{width:58px;height:70px;overflow:visible}
+.tree span{font-size:13px;font-weight:900;max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .lights,.tree .gift{opacity:0;transition:opacity .4s}
+.tree.done .lights,.tree.done .gift{opacity:1}
+.tree.done .lights circle{animation:twinkle 1.4s infinite}
+.tree.done .lights circle:nth-child(2n){animation-delay:.5s}
+@keyframes twinkle{50%{opacity:.35}}
+.tree .star{opacity:.25}.tree.done .star{opacity:1}
+.tree.lit-now{animation:litnow .8s var(--spring)}
+@keyframes litnow{30%{transform:scale(1.18) rotate(-4deg)}}
+.hint{color:#ffffffcc;text-align:center;font-size:14px}
+
+/* PIN */
+.pin{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;gap:10px;padding-top:6px}
+.pin .who{font-size:34px;font-weight:900;text-shadow:0 3px 0 var(--green-d);line-height:1.1}
+.dots{display:flex;gap:16px;margin:14px 0 6px}
+.dots i{width:20px;height:20px;border-radius:50%;border:3px solid #fff;transition:background .15s,transform .15s}
+.dots i.on{background:#fff;transform:scale(1.1)}
+.dots.bad{animation:shake .4s}
+.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:12px;margin-top:8px}
+.key{height:64px;border-radius:18px;background:#fff;color:var(--green);font-size:28px;font-weight:900;box-shadow:0 5px 0 #c9d8ce}
+.key:active{transform:translateY(5px);box-shadow:none}
+.key.fn{background:#ffffff22;color:#fff;box-shadow:0 5px 0 #00000033;font-size:22px}
+.pinmsg{min-height:1.4em;font-size:15px;color:#ffd6da}
+.remember{display:flex;align-items:center;gap:8px;font-size:14px;color:#ffffffdd;margin-top:6px}
+.remember input{width:20px;height:20px;accent-color:#18a558}
+
+/* wheel */
+.turn{text-align:center;color:#fff}
+.turn small{display:block;color:#ffffffcc;font-size:15px}
+.turn h1{font-size:clamp(21px,5.6vw,28px);text-shadow:0 3px 0 var(--green-d)}
+#wheel{width:min(100vw,640px);aspect-ratio:1/1.1;display:block;margin:10px calc(50% - min(50vw,320px)) 4px;touch-action:none}
+.after{position:fixed;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));z-index:21;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;
+  opacity:0;transform:translateY(18px);transition:opacity .35s var(--out),transform .45s var(--spring);pointer-events:none}
+.after.on{opacity:1;transform:none;pointer-events:auto}
+.after .btn{max-width:380px}
+.after p{color:#ffffffcc;font-size:14px}
+.shade{position:fixed;inset:0;z-index:19;background:#001a0ce6;opacity:0;transition:opacity .4s;pointer-events:none}
+.shade.on{opacity:1;pointer-events:auto}
+
+/* reminder */
+.peek{font-size:clamp(34px,10vw,48px);font-weight:900;color:var(--red);line-height:1.05;margin:8px 0 4px;word-break:break-word;filter:blur(14px);user-select:none;-webkit-user-select:none;transition:filter .15s;touch-action:none;cursor:pointer}
+.peek.show{filter:none}
+.tag{display:inline-block;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--green);background:var(--green-t);border-radius:99px;padding:5px 12px}
+
+/* organiser */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;border-radius:99px;background:var(--green-t);color:var(--green);font-weight:900;font-size:14px;border:2px solid transparent}
+.chip.sel{border-color:var(--red);color:var(--red);background:#fde8ea}
+.chip[disabled]{opacity:.4}
+.pairs{display:flex;flex-direction:column;gap:8px}
+.pair{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:14px;background:var(--green-t);font-size:16px}
+.pair b:last-child{margin-left:auto}
+.hold{position:relative;overflow:hidden}
+.hold .fill{position:absolute;inset:0;background:#ffffff55;transform:scaleX(0);transform-origin:left;pointer-events:none}
+.hold>span{position:relative}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--ink);padding:12px 18px;border-radius:14px;box-shadow:0 4px 0 #00000033;z-index:40;font-size:15px;animation:pop .3s var(--spring);max-width:90vw;text-align:center}
+.spinner{width:42px;height:42px;border-radius:50%;border:5px solid #ffffff40;border-top-color:#fff;animation:rot .8s linear infinite;margin:40px auto}
+@keyframes rot{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="shade" id="shade"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="app">
+  <header class="top">
+    <button class="logo" id="homeBtn" aria-label="Santa Spin home">Santa <b>Spin</b></button>
+    <span class="sp"></span>
+    <span class="pill" id="modePill" hidden>Preview · this device only</span>
+    <button class="ibtn" id="soundBtn" aria-label="Sound"></button>
+  </header>
+  <main id="view"><div class="spinner"></div></main>
+</div>
+<div class="after" id="after"><button class="btn green" id="afterBtn">🙈 Hide it &amp; back to the forest</button><p>Keep it secret! You can peek again from your tree.</p></div>
+<script>
+{
+/* ============== clock (overridable so any frame can be frozen for checks) ============== */
+let frozen = null;
+const now = () => frozen ?? performance.now();
+window.__freeze = t => { frozen = t; };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TAU = Math.PI * 2, D2R = Math.PI / 180;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg01 = (t, a, b) => clamp((t - a) / (b - a));
+const E = {
+  out: x => 1 - Math.pow(1 - x, 3),
+  in: x => x * x * x,
+  inOut: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2,
+  sine: x => -(Math.cos(Math.PI * x) - 1) / 2,
+  back: x => { const c = 1.7, c3 = c + 1; return 1 + c3 * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); },
+  spin: x => 1 - Math.pow(1 - x, 3.6),          // long suspenseful crawl
+};
+function rand(n){ const a = new Uint32Array(1), lim = Math.floor(2**32 / n) * n; let x; do{ crypto.getRandomValues(a); x = a[0]; }while(x >= lim); return x % n; }
+const hash = (i, s = 1) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/* ============== spin model: angle(t) is a pure function of time ============== */
+// angle = clockwise wheel rotation in degrees. Pointer at top reads wheel position w = (-angle mod 360).
+let base = rand(360);                 // random resting angle so it never looks the same twice
+let SPIN = null;                       // {t0, a0, a1, over, dur}
+const TA = 220, TS = 650;              // anticipation, settle (ms)
+function spinEnd(s){ return s.t0 + TA + s.dur + TS; }
+function angleAt(t){
+  const s = SPIN; if(!s) return base;
+  const u = t - s.t0;
+  if(u <= 0) return s.a0;
+  if(u < TA) return s.a0 - 8 * E.sine(u / TA);                                   // anticipation: pull back 8°
+  if(u < TA + s.dur) return lerp(s.a0 - 8, s.a1 + s.over, E.spin((u - TA) / s.dur)); // launch → long crawl past the target
+  if(u < TA + s.dur + TS) return lerp(s.a1 + s.over, s.a1, E.sine((u - TA - s.dur) / TS)); // ease back onto it
+  return s.a1;
+}
+const speedAt = t => Math.abs(angleAt(t + 8) - angleAt(t - 8)) / 16;           // deg per ms (≈1.4 at launch)
+const wheelPos = a => (((-a) % 360) + 360) % 360;                               // wheel degrees under the pointer
+
+/* ============== drawing helpers ============== */
+function bow(g, x, y, s, fill, dark, sq = 1){
+  g.save(); g.translate(x, y); g.scale(1 / sq, sq);
+  g.fillStyle = fill; g.strokeStyle = dark; g.lineWidth = s * .09;
+  for(const d of [-1, 1]){ // tails
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(d * s * .25, s * .6, d * s * .55, s * .95); g.lineTo(d * s * .32, s * .95); g.quadraticCurveTo(d * s * .12, s * .5, 0, 0); g.fill(); g.stroke();
+  }
+  for(const d of [-1, 1]){ // loops
+    g.save(); g.rotate(d * .5); g.beginPath(); g.ellipse(d * s * .52, -s * .05, s * .55, s * .34, 0, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(d * s * .52, -s * .05, s * .26, s * .12, 0, 0, TAU); g.fillStyle = dark; g.globalAlpha = .35; g.fill(); g.globalAlpha = 1; g.fillStyle = fill; g.restore();
+  }
+  g.beginPath(); g.arc(0, 0, s * .22, 0, TAU); g.fill(); g.stroke();
+  g.beginPath(); g.arc(-s * .06, -s * .07, s * .07, 0, TAU); g.fillStyle = "#ffffffaa"; g.fill();
+  g.restore();
+}
+function star(g, x, y, r, rot = 0){ g.beginPath(); for(let i = 0; i < 10; i++){ const a = rot + i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+function fitFont(g, text, maxW, start, weight = 900){ let s = start; do{ g.font = `${weight} ${s}px Nunito, system-ui, sans-serif`; s -= 1; }while(g.measureText(text).width > maxW && s > 10); return s + 1; }
+
+/* ============== the wheel, drawn for time t ============== */
+function drawWheel(t){
+  const g = wg, S = W; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, S, S * 1.1);
+  const R = S * .445, cx = S / 2, cy = S * .6;
+  const a = angleAt(t), sp = speedAt(t), spinning = SPIN && t < spinEnd(SPIN) && t >= SPIN.t0;
+  const u = SPIN ? t - SPIN.t0 : 1e9;
+
+  // shadow + fixed frame ring with bulbs
+  g.save(); g.beginPath(); g.arc(cx, cy + R * .05, R * 1.09, 0, TAU); g.fillStyle = "#00000055"; g.filter = "blur(10px)"; g.fill(); g.restore();
+  g.beginPath(); g.arc(cx, cy, R * 1.085, 0, TAU); g.fillStyle = "#003019"; g.fill();
+  g.lineWidth = R * .025; g.strokeStyle = "#f5c542"; g.stroke();
+  g.beginPath(); g.arc(cx, cy, R * 1.01, 0, TAU); g.strokeStyle = "#b8901f"; g.lineWidth = R * .015; g.stroke();
+  const NB = 24;
+  for(let i = 0; i < NB; i++){
+    const ang = i / NB * TAU - Math.PI / 2, bx = cx + Math.cos(ang) * R * 1.045, by = cy + Math.sin(ang) * R * 1.045;
+    // chase locked to the wheel's own angle while spinning; soft twinkle at rest
+    const lit = spinning ? ((i + Math.floor(a / 12)) % 3 === 0) : (.55 + .45 * Math.sin(t / 420 + i * 1.7)) > .5;
+    const glow = spinning ? (lit ? 1 : .15) : .35 + .65 * (.5 + .5 * Math.sin(t / 420 + i * 1.7));
+    g.beginPath(); g.arc(bx, by, R * .026, 0, TAU);
+    g.fillStyle = `rgba(255,${200 + 40 * glow | 0},${110 * glow | 0},${.35 + .65 * glow})`;
+    g.shadowColor = "#ffe27a"; g.shadowBlur = 14 * glow; g.fill(); g.shadowBlur = 0;
+  }
+
+  // rotating part
+  g.save(); g.translate(cx, cy); g.rotate(a * D2R);
+  const Rs = R * .92;
+  for(let k = 0; k < N; k++){
+    const a0 = (k * SEG - 90) * D2R, a1 = ((k + 1) * SEG - 90) * D2R, sk = skinOf(k), mid = (a0 + a1) / 2;
+    g.save(); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, Rs, a0, a1); g.closePath(); g.fillStyle = sk.paper; g.fill(); g.clip();
+    // soft depth: a little lighter toward the rim
+    const sh = g.createRadialGradient(0, 0, Rs * .2, 0, 0, Rs); sh.addColorStop(0, "rgba(0,0,0,.10)"); sh.addColorStop(1, "rgba(255,255,255,.06)");
+    g.fillStyle = sh; g.fillRect(-Rs, -Rs, Rs * 2, Rs * 2);
+    g.restore();
+    // seam
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * Rs, Math.sin(a0) * Rs); g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 3; g.stroke();
+    // name along the radius, reading outward
+    g.save(); g.rotate(mid); g.fillStyle = sk.text; g.textAlign = "right"; g.textBaseline = "middle";
+    const name = POOL[k];
+    fitFont(g, name, Rs * .58, Math.min(Rs * .17, Rs * 2.2 / N + 10));
+    if(sk.paper !== "#FFFFFF"){ g.shadowColor = "#00000055"; g.shadowOffsetY = 2; }
+    g.fillText(name, Rs * .9, 0); g.restore();
+  }
+  // candy-cane rim (rotates with the wheel)
+  g.save(); g.beginPath(); g.arc(0, 0, R, 0, TAU); g.arc(0, 0, Rs, 0, TAU, true); g.clip();
+  g.fillStyle = "#fff"; g.fillRect(-R, -R, R * 2, R * 2);
+  g.fillStyle = "#C1121F"; const NS = 56;
+  for(let i = 0; i < NS; i += 2){ const q0 = i / NS * TAU, q1 = (i + 1) / NS * TAU, sk = .12;
+    g.beginPath(); g.moveTo(Math.cos(q0) * Rs, Math.sin(q0) * Rs); g.lineTo(Math.cos(q0 + sk) * R, Math.sin(q0 + sk) * R); g.lineTo(Math.cos(q1 + sk) * R, Math.sin(q1 + sk) * R); g.lineTo(Math.cos(q1) * Rs, Math.sin(q1) * Rs); g.fill(); }
+  g.restore();
+  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.strokeStyle = "#8a0c16"; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.arc(0, 0, Rs, 0, TAU); g.stroke();
+  // gold pegs at every slice boundary
+  for(let k = 0; k < N; k++){ const q = (k * SEG - 90) * D2R, px = Math.cos(q) * R * .95, py = Math.sin(q) * R * .95;
+    g.beginPath(); g.arc(px, py, R * .032, 0, TAU); g.fillStyle = "#f5c542"; g.fill(); g.strokeStyle = "#a57a12"; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.arc(px - R * .009, py - R * .009, R * .01, 0, TAU); g.fillStyle = "#fff8d6"; g.fill(); }
+  g.restore();
+
+  // hub: a big gold bow that squashes on launch (anticipation) and springs back
+  const sq = u < TA ? 1 - .12 * E.sine(u / TA) : (u < TA + 500 ? 1 - .12 * Math.exp(-(u - TA) / 90) * Math.cos((u - TA) / 55) : 1);
+  g.save(); g.translate(cx, cy); g.scale(1 / sq, sq);
+  g.beginPath(); g.arc(0, R * .02, R * .15, 0, TAU); g.fillStyle = "#a57a12"; g.fill();           // button lip
+  g.beginPath(); g.arc(0, 0, R * .15, 0, TAU); g.fillStyle = "#f5c542"; g.fill();
+  g.beginPath(); g.arc(-R * .04, -R * .05, R * .05, 0, TAU); g.fillStyle = "rgba(255,255,255,.35)"; g.fill();
+  g.fillStyle = "#fff"; star(g, 0, R * .008, R * .085, 0);
+  g.restore();
+  // candy-cane pointer: pivots above the rim, kicked by each peg and springing back (secondary, a beat behind)
+  const w = wheelPos(a) / SEG, s = 1 - (w - Math.floor(w));          // s: 0 at the moment a peg passes, grows after
+  const kick = sp > .004 ? clamp(.25 + sp * 1.6, 0, 1) : 0;
+  const settleKick = SPIN && u > TA + SPIN.dur && u < TA + SPIN.dur + TS ? .35 : 0;
+  const defl = -(kick || settleKick) * 22 * Math.exp(-s * 5) * Math.cos(s * 11);
+  const px = cx, py = cy - R * 1.16;
+  g.save(); g.translate(px, py); g.rotate(defl * D2R);
+  const L = R * .25, lw = R * .08;
+  g.lineCap = "round"; g.lineJoin = "round";
+  const cane = () => { g.beginPath(); g.moveTo(0, L); g.lineTo(0, 0); g.arc(-R * .07, 0, R * .07, 0, Math.PI, true); };
+  g.shadowColor = "#00000066"; g.shadowOffsetY = 4; g.shadowBlur = 6;
+  cane(); g.strokeStyle = "#fff"; g.lineWidth = lw; g.stroke(); g.shadowColor = "transparent";
+  cane(); g.strokeStyle = "#C1121F"; g.lineWidth = lw * .92; g.setLineDash([lw * .5, lw * .55]); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(-lw * .55, L - lw * .1); g.lineTo(lw * .55, L - lw * .1); g.lineTo(0, L + lw * 1.05); g.closePath(); g.fillStyle = "#f5c542"; g.fill(); g.strokeStyle = "#a57a12"; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.arc(0, 0, R * .028, 0, TAU); g.fillStyle = "#f5c542"; g.fill(); g.stroke();
+  g.restore();
+}
+
+/* ============== reveal: drawn for time r (ms since reveal began) ============== */
+let REVEAL = null; // {t0, name, skin, from:{x,y}}
+const RV = { arc: 520, shake: 1000, untie: 1350, lid: 1750, name: 2350 };
+function drawReveal(t){
+  const g = fg, Wd = innerWidth, H = innerHeight; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, Wd, H);
+  if(!REVEAL) return;
+  const r = reduce ? 9999 : t - REVEAL.t0, sk = REVEAL.skin;
+  const box = Math.min(Wd * .42, 200), cx = Wd / 2, cy = H * .44;
+  // 1) the present arcs up from the wheel to centre stage (ease-out, overshoot on scale)
+  const p = E.out(seg01(r, 0, RV.arc));
+  const bx = lerp(REVEAL.from.x, cx, p), by = lerp(REVEAL.from.y, cy, p) - Math.sin(p * Math.PI) * H * .12;
+  let sc = lerp(.25, 1, E.back(seg01(r, 0, RV.arc)));
+  // 2) two shakes with squash = anticipation of the opening
+  let rot = (1 - p) * -.6;
+  if(r > RV.arc + 80 && r < RV.shake){ const q = (r - RV.arc - 80) / (RV.shake - RV.arc - 80); rot = Math.sin(q * TAU * 2) * .14 * (1 - q * .4); sc *= 1 + Math.sin(q * TAU * 4) * .03; }
+  // light rays behind once the lid is off (ambient)
+  const rays = seg01(r, RV.lid - 150, RV.lid + 300);
+  if(rays > 0){ g.save(); g.translate(cx, cy - box * .2); g.rotate(t / 5000);
+    const L = box * 2.1, grd = g.createRadialGradient(0, 0, box * .2, 0, 0, L); grd.addColorStop(0, "rgba(255,236,170,.5)"); grd.addColorStop(1, "rgba(255,236,170,0)");
+    g.globalAlpha = rays; g.fillStyle = grd;
+    for(let i = 0; i < 12; i++){ g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-box * .14, -L); g.lineTo(box * .14, -L); g.closePath(); g.fill(); }
+    g.restore(); }
+  g.save(); g.translate(bx, by); g.rotate(rot); g.scale(sc, sc);
+  const bw = box, bh = box * .7, lidH = box * .21, top = -bh / 2 + lidH * .35, lip = box * .045;
+  const dark = sk.paper === "#FFFFFF" ? "#d5e2d9" : shade(sk.paper), line = sk.paper === "#FFFFFF" ? "#c9d8ce" : "rgba(0,0,0,.18)";
+  const un = seg01(r, RV.shake, RV.untie);                       // 0→1 while the bow unties
+  const open = seg01(r, RV.untie + 40, RV.untie + 320);           // 0→1 as the lid comes off
+  // warm glow spilling out of the opened box
+  if(open > 0){ const gl = g.createRadialGradient(0, top, 0, 0, top, box * .9); gl.addColorStop(0, `rgba(255,226,140,${.85 * open})`); gl.addColorStop(1, "rgba(255,226,140,0)");
+    g.fillStyle = gl; g.beginPath(); g.ellipse(0, top - box * .15, box * .9, box * .7, 0, 0, TAU); g.fill(); }
+  // box body: darker lip underneath (Duolingo-style depth), face, ribbon down the front
+  g.fillStyle = dark; rr(g, -bw / 2, top + lip, bw, bh, box * .07); g.fill();
+  g.fillStyle = sk.paper; rr(g, -bw / 2, top, bw, bh, box * .07); g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke();
+  if(open > 0){ g.fillStyle = `rgba(90,40,10,${.35 * open})`; rr(g, -bw / 2 + 6, top, bw - 12, box * .06, box * .03); g.fill(); }   // the opening's shadow
+  g.fillStyle = sk.rib; g.fillRect(-bw * .085, top, bw * .17, bh);
+  g.strokeStyle = sk.edge; g.lineWidth = 2; g.beginPath(); g.moveTo(-bw * .085, top); g.lineTo(-bw * .085, top + bh); g.moveTo(bw * .085, top); g.lineTo(bw * .085, top + bh); g.stroke();
+  // lid: tiny dip (anticipation), then flies up and right on an arc while spinning (ease-in exit)
+  const dip = r > RV.untie - 60 && r < RV.untie + 10 ? Math.sin(seg01(r, RV.untie - 60, RV.untie + 10) * Math.PI) * 6 : 0;
+  const fly = E.in(seg01(r, RV.untie + 10, RV.lid)), fade = 1 - E.in(seg01(r, RV.lid - 120, RV.lid));
+  g.save(); g.translate(fly * bw * 1.1, top + dip - fly * H * .6 - Math.sin(fly * Math.PI) * bh * .35); g.rotate(fly * 1.6); g.globalAlpha = fade;
+  const lw2 = bw * 1.12;
+  g.fillStyle = shade(dark === "#d5e2d9" ? "#e6eee9" : dark); rr(g, -lw2 / 2, -lidH + lip * .7, lw2, lidH, box * .05); g.fill();
+  g.fillStyle = dark; rr(g, -lw2 / 2, -lidH, lw2, lidH, box * .05); g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke();
+  g.fillStyle = sk.rib; g.fillRect(-bw * .085, -lidH, bw * .17, lidH);
+  // big bow on the lid: loops spread and shrink as it unties, then it's gone
+  if(un < 1){ g.save(); g.translate(0, -lidH); g.globalAlpha = fade * (1 - E.in(un));
+    const sp = 1 + un * .6; g.scale(sp, 1 - un * .5); bow(g, 0, -box * .02, box * .42, sk.rib, sk.edge); g.restore(); }
+  g.restore(); g.restore();
+  // 3) the name rises out of the box with overshoot; the label follows 120ms later (follow-through)
+  const nq = seg01(r, RV.lid - 200, RV.name), lq2 = seg01(r, RV.lid - 80, RV.name + 120);
+  if(nq > 0){
+    const ny = lerp(by - bh * .1, cy - bh * .5 - box * .42, E.back(nq)), ns = lerp(.4, 1, E.back(nq));
+    g.save(); g.translate(cx, ny); g.scale(ns, ns); g.globalAlpha = clamp(nq * 3);
+    const fs = fitFont(g, REVEAL.name, Wd * .84, Math.min(84, Wd * .16));
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    g.lineWidth = fs * .16; g.strokeStyle = "#fff"; g.strokeText(REVEAL.name, 0, 0);
+    g.fillStyle = "#C1121F"; g.fillText(REVEAL.name, 0, 0); g.restore();
+    g.save(); g.globalAlpha = E.out(lq2); g.translate(cx, cy - bh * .5 - box * .42 - Math.min(84, Wd * .16) * .95 + (1 - E.out(lq2)) * 14);
+    g.font = `900 ${Math.min(17, Wd * .042)}px Nunito, system-ui, sans-serif`; g.textAlign = "center";
+    g.fillStyle = "#ffffffdd"; g.fillText(REVEAL.label.toUpperCase(), 0, 0); g.restore();
+  }
+  // sparkles that burst as the lid flies (pure: positions from index + time)
+  const sp = r - RV.untie;
+  if(sp > 0 && sp < 1500){ for(let i = 0; i < 46; i++){
+      const ang = hash(i) * TAU, v = .35 + hash(i, 2) * .6, d = sp * v, life = 1 - sp / 1500;
+      const x = cx + Math.cos(ang) * d, y = cy - box * .3 + Math.sin(ang) * d + .00025 * sp * sp;
+      g.globalAlpha = life; g.fillStyle = ["#f5c542", "#fff", "#C1121F", "#18a558"][i % 4]; star(g, x, y, 5 + hash(i, 3) * 7, sp / 200 + i); }
+    g.globalAlpha = 1; }
+}
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function shade(hex){ const n = parseInt(hex.slice(1), 16), f = .82; return `rgb(${(n >> 16) * f | 0},${(n >> 8 & 255) * f | 0},${(n & 255) * f | 0})`; }
+
+
+/* ============== snow (ambient) ============== */
+const FLAKES = Array.from({ length: 70 }, (_, i) => ({ x: hash(i, 7), sp: .02 + hash(i, 8) * .05, r: 1 + hash(i, 9) * 2.6, ph: hash(i, 10) * TAU, off: hash(i, 11) }));
+function drawSnow(t){
+  const g = sg, Wd = innerWidth, H = innerHeight; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, Wd, H); g.fillStyle = "#ffffffc0";
+  for(const f of FLAKES){ const y = ((f.off * (H + 20) + t * f.sp) % (H + 20)) - 10, x = f.x * Wd + Math.sin(t / 1500 + f.ph) * 14;
+    g.beginPath(); g.arc(x, y, f.r, 0, TAU); g.fill(); }
+}
+
+
+
+/* ============== small helpers ============== */
+const $ = s => document.querySelector(s), view = $("#view");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ls = { get(k, d = null){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+function toast(msg){ document.querySelectorAll(".toast").forEach(t => t.remove()); const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+async function copy(text){ try{ await navigator.clipboard.writeText(text); toast("Copied!"); }catch(e){ prompt("Copy this:", text); } }
+function holdButton(btn, ms, done){
+  const fill = btn.querySelector(".fill"); let anim;
+  const start = e => { e.preventDefault(); anim = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, fill: "forwards" }); anim.onfinish = done; };
+  const stop = () => { if(anim && anim.playState !== "finished") anim.cancel(); };
+  btn.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
+  btn.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); done(); } });
+}
+
+/* ============== sound ============== */
+let ac, soundOn = ls.get("ss.sound", true);
+const ctxA = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
+function tone(f, d = .1, type = "sine", v = .1, when = 0, f2 = 0){
+  if(!soundOn || frozen !== null) return;
+  try{ const a = ctxA(), t = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if(f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); }catch(e){}
+}
+function noise(d = .25, v = .08, hp = 2000){
+  if(!soundOn || frozen !== null) return;
+  try{ const a = ctxA(), b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0);
+    for(let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = "highpass"; f.frequency.value = hp; g.gain.value = v;
+    s.connect(f).connect(g).connect(a.destination); s.start(); }catch(e){}
+}
+const bell = (f, w = 0, v = .09) => { tone(f, .9, "sine", v, w); tone(f * 2.76, .35, "sine", v * .3, w); tone(f * 5.4, .18, "sine", v * .15, w); };
+const SFX = {
+  tap: () => tone(660, .05, "triangle", .07),
+  key: () => tone(880, .04, "triangle", .06),
+  oops: () => { tone(330, .12, "square", .05); tone(262, .18, "square", .05, .12); },
+  yay: () => { tone(784, .12, "triangle", .08); tone(1047, .2, "triangle", .08, .1); },
+  tick: s => tone(1800 + s * 900, .022, "square", .03 + s * .02),
+  windup: () => tone(220, .22, "triangle", .07, 0, 140),
+  launch: () => { noise(.35, .06, 1500); tone(160, .3, "sine", .1, 0, 420); },
+  settle: () => tone(110, .18, "sine", .16),
+  pop: () => tone(380, .1, "sine", .14, 0, 980),
+  shake: () => noise(.09, .05, 3000),
+  rustle: () => noise(.3, .07, 4000),
+  lid: () => tone(500, .25, "triangle", .06, 0, 1400),
+  jingle: () => [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659].forEach((f, i) => f && bell(f, i * .12)),
+};
+const ICON = {
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>' };
+const paintSound = () => { $("#soundBtn").innerHTML = soundOn ? ICON.on : ICON.off; $("#soundBtn").setAttribute("aria-label", soundOn ? "Mute" : "Sound on"); };
+$("#soundBtn").onclick = () => { soundOn = !soundOn; ls.set("ss.sound", soundOn); paintSound(); SFX.tap(); }; paintSound();
+
+/* ============== data: the shared server, or a local stand-in for the preview ============== */
+// Live (Vercel): every phone talks to /api, which keeps ONE draw in the database.
+// Preview (no server reachable): the same calls are answered from this device's storage.
+const Remote = {
+  async call(path, data){
+    const r = await fetch("/api/" + path, data ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) } : { cache: "no-store" });
+    let j = {}; try{ j = await r.json(); }catch(e){}
+    if(!r.ok) throw Object.assign(new Error(j.error || "NETWORK"), { code: j.error || "NETWORK" });
+    return j;
+  },
+  create: names => Remote.call("create", { names }),
+  group: g => Remote.call("group?g=" + encodeURIComponent(g)),
+  turn: (g, i, pin) => Remote.call("turn", { g, i, pin }),
+  spin: (g, i, pin) => Remote.call("spin", { g, i, pin }),
+  admin: (g, a, action, i) => Remote.call("admin", { g, a, action, i }),
+};
+const Local = (() => {
+  const K = "ss.preview.db", db = () => ls.get(K, { groups: {} }), save = d => ls.set(K, d);
+  const fail = code => { throw Object.assign(new Error(code), { code }); };
+  const wait = () => new Promise(r => setTimeout(r, 180));
+  const cr = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  const derange = n => { for(;;){ const p = [...Array(n).keys()]; for(let i = n - 1; i > 0; i--){ const j = cr(i + 1); [p[i], p[j]] = [p[j], p[i]]; } if(p.every((v, i) => v !== i)) return p; } };
+  const get = (d, g) => d.groups[g] || fail("NOT_FOUND");
+  function pin(G, i, p){
+    if(!/^\d{4}$/.test(p || "")) return "BAD";
+    G.fails[i] = G.fails[i] || 0; if(G.fails[i] >= 5) return "LOCKED";
+    if(G.pins[i] == null){ G.pins[i] = p; return "set"; }
+    if(G.pins[i] === p){ G.fails[i] = 0; return "ok"; }
+    G.fails[i]++; return "WRONG";
+  }
+  return {
+    async create(names){ await wait(); const d = db(), chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let code = ""; for(let i = 0; i < 6; i++) code += chars[cr(chars.length)];
+      const admin = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+      d.groups[code] = { names, target: derange(names.length), admin, pins: {}, done: [], fails: {} }; save(d); return { code, admin }; },
+    async group(g){ await wait(); const G = get(db(), g); return { names: G.names, done: G.done, hasPin: Object.keys(G.pins).map(Number) }; },
+    async turn(g, i, p){ await wait(); const d = db(), G = get(d, g), s = pin(G, i, p); save(d); if(!["ok", "set"].includes(s)) fail(s);
+      if(G.done.includes(i)) return { pin: s, done: true, target: G.target[i] };
+      const taken = new Set(G.done.map(x => G.target[x])); return { pin: s, done: false, pool: G.names.map((_, k) => k).filter(k => k !== i && !taken.has(k)) }; },
+    async spin(g, i, p){ await wait(); const d = db(), G = get(d, g), s = pin(G, i, p); save(d); if(s !== "ok") fail(s);
+      if(!G.done.includes(i)) G.done.push(i); save(d); return { target: G.target[i] }; },
+    async admin(g, a, action, i){ await wait(); const d = db(), G = get(d, g); if(a !== G.admin) fail("NOT_ORGANISER");
+      if(action === "resetPin"){ delete G.pins[i]; G.fails[i] = 0; save(d); return { ok: true }; }
+      if(action === "pairs") return { pairs: G.target }; return { ok: true }; },
+  };
+})();
+let API = Local, LIVE = false;
+async function detect(){
+  try{ const c = new AbortController(), t = setTimeout(() => c.abort(), 3000);
+    const r = await fetch("/api/ping", { cache: "no-store", signal: c.signal }); clearTimeout(t);
+    if(r.ok){ API = Remote; LIVE = true; return "live"; }
+    if(r.status === 503) return "nodb";
+  }catch(e){}
+  return "preview";
+}
+const ERR = {
+  WRONG: "That PIN doesn't match. Try again.", LOCKED: "Too many wrong tries. Wait 10 minutes, or ask the organiser to reset your PIN.",
+  BAD: "PINs are 4 numbers.", NOT_FOUND: "Hmm, that group doesn't exist (or it expired).", NETWORK: "Can't reach the North Pole. Check your connection and try again.",
+  NO_DB: "The app's database isn't connected yet.", NOT_ORGANISER: "That organiser link isn't valid.",
+};
+const errMsg = e => ERR[e && e.code] || ERR.NETWORK;
+
+/* ============== where am I: group code, organiser key, who I am on this device ============== */
+const appBase = () => location.origin + location.pathname;
+let CODE = null, ADMIN = null, GROUP = null, pollTimer = null;
+const meKey = () => "ss.me." + CODE;
+const myself = () => ls.get(meKey());
+function setURL(){ try{ history.replaceState(null, "", CODE ? "?g=" + CODE : location.pathname); }catch(e){} }
+function readURL(){
+  const q = new URLSearchParams(location.search), g = (q.get("g") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if(g){ CODE = g; if(q.get("a")) ls.set("ss.admin." + g, q.get("a")); }
+  else CODE = ls.get("ss.last");
+  ADMIN = CODE ? ls.get("ss.admin." + CODE) : null;
+  setURL();                                    // the organiser key never stays in the address bar
+}
+const groupLink = () => appBase() + "?g=" + CODE;
+const adminLink = () => appBase() + "?g=" + CODE + "&a=" + ADMIN;
+
+/* ============== art ============== */
+const SPRUCEY = `<svg class="mascot" viewBox="0 0 100 120" aria-hidden="true">
+  <path d="M50 4l6 10 11 1-8 7 3 11-12-6-12 6 3-11-8-7 11-1z" fill="#f5c542" stroke="#c99a1a" stroke-width="2"/>
+  <path d="M50 22L22 60h12L14 88h72L66 60h12z" fill="#18a558" stroke="#0d7a3e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M22 60h56M14 88h72" stroke="#0d7a3e" stroke-width="3"/>
+  <ellipse cx="40" cy="66" rx="7" ry="8" fill="#fff"/><ellipse cx="60" cy="66" rx="7" ry="8" fill="#fff"/>
+  <circle cx="41" cy="67" r="4" fill="#0f2a1a"/><circle cx="61" cy="67" r="4" fill="#0f2a1a"/><circle cx="42.5" cy="65" r="1.4" fill="#fff"/><circle cx="62.5" cy="65" r="1.4" fill="#fff"/>
+  <path d="M43 77q7 7 14 0" stroke="#0f2a1a" stroke-width="3" fill="#C1121F" stroke-linecap="round"/>
+  <circle cx="32" cy="76" r="4" fill="#ff8a93" opacity=".7"/><circle cx="68" cy="76" r="4" fill="#ff8a93" opacity=".7"/>
+  <circle cx="30" cy="50" r="3.5" fill="#C1121F"/><circle cx="66" cy="45" r="3.5" fill="#fff"/><circle cx="24" cy="84" r="3.5" fill="#fff"/><circle cx="78" cy="83" r="3.5" fill="#C1121F"/>
+  <rect x="42" y="88" width="16" height="14" rx="3" fill="#7a4a24"/><rect x="34" y="100" width="32" height="14" rx="4" fill="#C1121F"/><rect x="34" y="104" width="32" height="4" fill="#fff"/></svg>`;
+const mascot = msg => `<div class="mascot-row">${SPRUCEY}<div class="bubble">${msg}</div></div>`;
+const TREE = lit => `<svg viewBox="0 0 60 72" aria-hidden="true">
+  <path class="star" d="M30 1l3.5 6 6.5.6-5 4.3 1.6 6.5L30 15l-6.6 3.4 1.6-6.5-5-4.3 6.5-.6z" fill="#f5c542"/>
+  <path d="M30 14L13 38h8L7 58h46L39 38h8z" fill="${lit ? "#1fbf66" : "#5fae82"}" stroke="${lit ? "#0d7a3e" : "#e3f1e8"}" stroke-width="2.5" stroke-linejoin="round"/>
+  <g class="lights"><circle cx="24" cy="32" r="2.6" fill="#C1121F"/><circle cx="36" cy="36" r="2.6" fill="#fff"/><circle cx="20" cy="48" r="2.6" fill="#fff"/><circle cx="31" cy="46" r="2.6" fill="#f5c542"/><circle cx="42" cy="51" r="2.6" fill="#C1121F"/><circle cx="28" cy="25" r="2.2" fill="#f5c542"/></g>
+  <rect x="26" y="58" width="8" height="8" rx="2" fill="#7a4a24"/>
+  <g class="gift"><rect x="41" y="58" width="14" height="12" rx="2" fill="#C1121F"/><rect x="46.5" y="58" width="3" height="12" fill="#fff"/><path d="M48 58q-5-6-6 0M48 58q5-6 6 0" stroke="#fff" stroke-width="2" fill="none"/></g></svg>`;
+
+/* ============== screens ============== */
+function show(html){ clearInterval(pollTimer); pollTimer = null; teardownWheel(); view.innerHTML = `<section class="screen">${html}</section>`; scrollTo(0, 0); }
+$("#homeBtn").onclick = () => { SFX.tap(); CODE ? forest() : home(); };
+
+/* ---- home ---- */
+function home(){
+  CODE = null; ADMIN = null; setURL();
+  const last = ls.get("ss.last");
+  show(`<div class="card">
+    ${mascot("Ho ho ho! I'm Sprucey. Let's find everyone their Christmas friend, wherever you all are.")}
+    <div class="stack">
+      <button class="btn" id="new">🎄 Start a new Secret Santa</button>
+      ${last ? `<button class="btn white" id="last">Back to group ${esc(last)}</button>` : ""}
+    </div></div>
+    <div class="card stack">
+      <h2>Got a group code?</h2>
+      <p class="sub">Your organiser sent you a link. If you only have the 6-letter code, type it here.</p>
+      <input class="field" id="code" maxlength="6" placeholder="e.g. K7XQ2M" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em">
+      <div class="err" id="err"></div>
+      <button class="btn green" id="join">Join the group</button>
+    </div>`);
+  $("#new").onclick = () => { SFX.tap(); setup(); };
+  if(last) $("#last").onclick = () => { CODE = last; ADMIN = ls.get("ss.admin." + CODE); setURL(); forest(); };
+  const join = () => { const c = $("#code").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); if(c.length !== 6){ $("#err").textContent = "Codes are 6 letters and numbers."; $("#code").classList.add("bad"); SFX.oops(); return; }
+    CODE = c; ADMIN = ls.get("ss.admin." + CODE); setURL(); forest(); };
+  $("#join").onclick = join; $("#code").onkeydown = e => { if(e.key === "Enter") join(); };
+}
+
+/* ---- setup (organiser) ---- */
+function setup(){
+  const st = ls.get("ss.draft", { count: 6, names: [] });
+  show(`<div class="card">
+    ${mascot("How many elves are in your Secret Santa?")}
+    <div class="counter"><button class="step" id="minus" aria-label="Fewer people">−</button>
+      <div><div class="n" id="count">${st.count}</div><small>people</small></div>
+      <button class="step" id="plus" aria-label="More people">+</button></div>
+    <h2 style="margin-bottom:12px">Who's in?</h2>
+    <div class="names" id="names"></div>
+    <div class="err" id="err" style="margin-bottom:10px"></div>
+    <button class="btn" id="make">🎁 Make the secret draw</button>
+    <p class="sub" style="margin-top:12px;text-align:center">The pairs are drawn once, in secret. Nobody gets themselves, and nobody is picked twice.</p>
+  </div>`);
+  const box = $("#names");
+  const paint = () => { while(st.names.length < st.count) st.names.push("");
+    box.innerHTML = st.names.slice(0, st.count).map((v, i) => `<label class="nm"><span class="num">${i + 1}</span><input class="field" maxlength="18" placeholder="Name ${i + 1}" value="${esc(v)}" data-i="${i}" autocomplete="off" enterkeyhint="next"></label>`).join("");
+    $("#count").textContent = st.count; ls.set("ss.draft", st); };
+  paint();
+  box.oninput = e => { st.names[+e.target.dataset.i] = e.target.value; e.target.classList.remove("bad"); ls.set("ss.draft", st); };
+  box.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); const nx = box.querySelector(`[data-i="${+e.target.dataset.i + 1}"]`); nx ? nx.focus() : $("#make").click(); } };
+  const set = d => { const c = Math.max(3, Math.min(30, st.count + d)); if(c === st.count) return SFX.oops(); st.count = c; paint(); SFX.tap(); if(d > 0) box.lastElementChild.querySelector("input").focus(); };
+  $("#minus").onclick = () => set(-1); $("#plus").onclick = () => set(1);
+  $("#make").onclick = async () => {
+    const names = st.names.slice(0, st.count).map(s => s.trim().replace(/\s+/g, " ")), inputs = [...box.querySelectorAll("input")];
+    const seen = new Set(); let bad = -1, msg = "";
+    names.forEach((n, i) => { if(bad >= 0) return; if(!n){ bad = i; msg = "Every elf needs a name!"; } else if(seen.has(n.toLowerCase())){ bad = i; msg = `Two people called "${n}". Add a last initial?`; } seen.add(n.toLowerCase()); });
+    if(bad >= 0){ $("#err").textContent = msg; inputs[bad].classList.add("bad"); inputs[bad].focus(); return SFX.oops(); }
+    const b = $("#make"); b.disabled = true; b.textContent = "Wrapping the draw…";
+    try{ const r = await API.create(names); CODE = r.code; ADMIN = r.admin; ls.set("ss.admin." + CODE, ADMIN); ls.set("ss.last", CODE); ls.del("ss.draft"); setURL(); SFX.yay(); share(true); }
+    catch(e){ b.disabled = false; b.textContent = "🎁 Make the secret draw"; $("#err").textContent = errMsg(e); SFX.oops(); }
+  };
+}
+
+/* ---- share ---- */
+function share(fresh){
+  show(`<div class="card stack">
+    ${mascot(fresh ? "The draw is made and locked! Now send the group link to everyone." : "Here's how everyone gets in.")}
+    <h2>Group link</h2>
+    <p class="sub">Send this in your group chat. Everyone taps their own name and picks a 4-digit PIN.</p>
+    <div class="linkbox"><code>${esc(groupLink())}</code><button class="btn small" id="copyG">Copy</button></div>
+    <div class="code-big" aria-label="Group code">${esc(CODE)}</div>
+    ${navigator.share ? `<button class="btn green" id="shareG">📤 Share the link</button>` : ""}
+    ${!LIVE ? `<div class="warn">This is the <b>preview</b>, so the link only works on this device. Once it's live on Vercel, it works on everyone's phone.</div>` : ""}
+  </div>
+  ${ADMIN ? `<div class="card stack">
+    <h2>Your organiser link</h2>
+    <p class="sub">Keep this one to yourself. It lets you reset a forgotten PIN.</p>
+    <div class="linkbox"><code>${esc(adminLink())}</code><button class="btn small" id="copyA">Copy</button></div>
+  </div>` : ""}
+  <div style="margin-top:14px"><button class="btn white" id="go">🌲 Go to the forest</button></div>`);
+  $("#copyG").onclick = () => copy(groupLink());
+  if(navigator.share) $("#shareG").onclick = () => navigator.share({ title: "Santa Spin", text: "Spin the wheel to find your Christmas friend! 🎁", url: groupLink() }).catch(() => {});
+  if(ADMIN) $("#copyA").onclick = () => copy(adminLink());
+  $("#go").onclick = () => { SFX.tap(); forest(); };
+}
+
+/* ---- forest: everyone's trees, live ---- */
+async function loadGroup(){
+  GROUP = await API.group(CODE); ls.set("ss.last", CODE); return GROUP;
+}
+async function forest(){
+  show(`<div class="spinner"></div>`);
+  try{ await loadGroup(); }catch(e){ return problem(e); }
+  const draw = () => {
+    const n = GROUP.names.length, d = GROUP.done.length, me = myself();
+    const msg = d === n ? "The whole forest is lit! Everyone has their Christmas friend. 🎄"
+      : d === 0 ? "Find your tree and tap it to take your turn."
+      : `${d} down, ${n - d} to go! Tap your tree to take your turn.`;
+    return `<div class="prog"><div class="bar"><i style="width:${d / n * 100}%"></i></div><b>${d}/${n}</b></div>
+      ${mascot(msg)}
+      <div class="forest" id="trees">${GROUP.names.map((nm, i) => `<button class="tree ${GROUP.done.includes(i) ? "done" : ""} ${me && me.i === i ? "me" : ""}" data-i="${i}" aria-label="${esc(nm)}${GROUP.done.includes(i) ? ", has drawn" : ""}">${TREE(GROUP.done.includes(i))}<span>${esc(nm)}</span></button>`).join("")}</div>
+      <p class="hint">Lit trees have already drawn. Forgot yours? Tap your tree to peek again.</p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+        <button class="btn ghost light small" id="invite">🔗 Invite link</button>
+        ${me ? `<button class="btn ghost light small" id="notme">Not ${esc(GROUP.names[me.i])}? Switch</button>` : ""}
+      </div>
+      ${ADMIN ? organiserCard() : ""}`;
+  };
+  show(draw());
+  const wire = () => {
+    view.querySelectorAll(".tree").forEach(b => b.onclick = () => { SFX.tap(); signIn(+b.dataset.i); });
+    $("#invite").onclick = () => { SFX.tap(); share(false); };
+    if($("#notme")) $("#notme").onclick = () => { ls.del(meKey()); toast("Signed out on this device."); forest(); };
+    if(ADMIN) wireOrganiser();
+  };
+  wire();
+  // live updates: other phones lighting their trees
+  pollTimer = setInterval(async () => {
+    if(document.hidden) return;
+    const before = GROUP.done.slice(), pinsBefore = GROUP.hasPin.length;
+    try{ await loadGroup(); }catch(e){ return; }
+    const fresh = GROUP.done.filter(i => !before.includes(i));
+    if(fresh.length || GROUP.hasPin.length !== pinsBefore){
+      const y = scrollY; view.querySelector(".screen").innerHTML = draw(); wire(); scrollTo(0, y);
+      fresh.forEach(i => { const el = view.querySelector(`.tree[data-i="${i}"]`); if(el){ el.classList.add("lit-now"); } });
+      if(fresh.length) SFX.yay();
+    }
+  }, 8000);
+}
+function problem(e){
+  show(`<div class="card stack">${mascot(esc(errMsg(e)))}
+    <button class="btn" id="retry">Try again</button><button class="btn ghost" id="homeB">Back to start</button></div>`);
+  $("#retry").onclick = () => forest(); $("#homeB").onclick = () => { ls.del("ss.last"); home(); };
+}
+
+/* ---- organiser tools ---- */
+function organiserCard(){
+  return `<div class="card stack" style="margin-top:18px">
+    <h2>🎅 Organiser tools</h2>
+    <p class="sub">Someone forgot their PIN? Pick them, then hold to reset. They'll choose a new one next time.</p>
+    <div class="chips" id="pinChips">${GROUP.names.map((n, i) => `<button class="chip" data-i="${i}" ${GROUP.hasPin.includes(i) ? "" : "disabled"}>${esc(n)}</button>`).join("")}</div>
+    <button class="btn white hold" id="resetPin" disabled><span class="fill"></span><span>Hold to reset PIN</span></button>
+    <hr style="border:0;border-top:2px dashed var(--line);margin:6px 0">
+    <p class="sub">See every pair at once. Only for emergencies: it spoils your own surprise too!</p>
+    <button class="btn white hold" id="showAll"><span class="fill"></span><span>Hold to show all pairs</span></button>
+    <div class="pairs" id="pairs" hidden></div>
+  </div>`;
+}
+function wireOrganiser(){
+  let pick = null;
+  $("#pinChips").onclick = e => { const c = e.target.closest(".chip"); if(!c || c.disabled) return; view.querySelectorAll(".chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); pick = +c.dataset.i; $("#resetPin").disabled = false; $("#resetPin span:last-child").textContent = `Hold to reset ${GROUP.names[pick]}'s PIN`; SFX.tap(); };
+  holdButton($("#resetPin"), 1200, async () => { if(pick == null) return; try{ await API.admin(CODE, ADMIN, "resetPin", pick); toast(`${GROUP.names[pick]} can now set a new PIN.`); SFX.yay(); forest(); }catch(e){ toast(errMsg(e)); } });
+  holdButton($("#showAll"), 1600, async () => { try{ const { pairs } = await API.admin(CODE, ADMIN, "pairs"); const p = $("#pairs"); p.hidden = false;
+      p.innerHTML = GROUP.names.map((n, i) => `<div class="pair"><b>${esc(n)}</b><span>🎁 →</span><b>${esc(GROUP.names[pairs[i]])}</b></div>`).join(""); $("#showAll").remove(); }catch(e){ toast(errMsg(e)); } });
+}
+
+/* ---- sign in: name + 4-digit PIN ---- */
+function signIn(i){
+  const me = myself();
+  if(me && me.i === i) return takeTurn(i, me.pin, true);
+  const isNew = !GROUP.hasPin.includes(i), name = GROUP.names[i];
+  let stage = isNew ? "choose" : "enter", first = "", digits = "", busy = false;
+  show(`<div class="pin">
+    <div style="font-size:52px">${isNew ? "🎅" : "🔒"}</div>
+    <div class="sub white-t" id="pinTitle"></div>
+    <div class="who">${esc(name)}</div>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="pinmsg" id="pinmsg"></div>
+    <div class="keypad" id="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="key" data-k="${n}">${n}</button>`).join("")}
+      <button class="key fn" data-k="back" aria-label="Back">←</button><button class="key" data-k="0">0</button><button class="key fn" data-k="del" aria-label="Delete">⌫</button></div>
+    <label class="remember"><input type="checkbox" id="remember" checked> Remember me on this phone</label>
+    <p class="hint" style="margin-top:6px">${isNew ? "Only you should know it. You'll need it to see your result again." : "Forgot it? The organiser can reset it."}</p>
+  </div>`);
+  const title = () => { $("#pinTitle").textContent = stage === "choose" ? `Hi! Choose a 4-digit PIN for` : stage === "confirm" ? "Type it again to be sure," : "Enter your PIN,"; };
+  const paint = () => view.querySelectorAll("#dots i").forEach((d, k) => d.classList.toggle("on", k < digits.length));
+  const bad = msg => { const d = $("#dots"); d.classList.remove("bad"); void d.offsetWidth; d.classList.add("bad"); $("#pinmsg").textContent = msg; digits = ""; paint(); SFX.oops(); };
+  title();
+  const press = async k => {
+    if(k === "back") return forest();
+    if(k === "del"){ digits = digits.slice(0, -1); return paint(); }
+    if(busy) return;
+    if(digits.length >= 4) return;
+    digits += k; SFX.key(); paint(); $("#pinmsg").textContent = "";
+    if(digits.length < 4) return;
+    if(stage === "choose"){ first = digits; digits = ""; stage = "confirm"; setTimeout(() => { title(); paint(); }, 160); return; }
+    busy = true; await new Promise(r => setTimeout(r, 160)); busy = false;
+    if(stage === "confirm" && digits !== first){ stage = "choose"; first = ""; title(); return bad("Those didn't match. Choose your PIN again."); }
+    const pin = digits;
+    try{ await takeTurn(i, pin, false, $("#remember").checked); }
+    catch(e){
+      if(e.code === "WRONG" && isNew){ bad("Someone just set a PIN for this name. Enter that PIN, or ask the organiser."); stage = "enter"; title(); }
+      else bad(errMsg(e));
+    }
+  };
+  $("#keypad").onclick = e => { const b = e.target.closest("[data-k]"); if(b) press(b.dataset.k); };
+  const kb = e => { if(!$("#keypad")) return removeEventListener("keydown", kb); if(/^\d$/.test(e.key)) press(e.key); else if(e.key === "Backspace") press("del"); else if(e.key === "Escape") press("back"); };
+  addEventListener("keydown", kb);
+}
+
+async function takeTurn(i, pin, remembered, remember = true){
+  let r;
+  try{ r = await API.turn(CODE, i, pin); }
+  catch(e){ if(remembered){ ls.del(meKey()); GROUP.hasPin.includes(i) || GROUP.hasPin.push(i); return signIn(i); } throw e; }
+  if(remember) ls.set(meKey(), { i, pin }); else ls.del(meKey());
+  if(!GROUP.hasPin.includes(i)) GROUP.hasPin.push(i);
+  if(r.done) reminder(i, r.target); else wheelScreen(i, pin, r.pool);
+}
+
+/* ---- peek again ---- */
+function reminder(i, target){
+  show(`<div class="card" style="text-align:center;margin-top:40px">
+    <div style="font-size:64px;margin-top:-70px">🎁</div>
+    <span class="tag">${esc(GROUP.names[i])}, your Christmas friend is</span>
+    <div class="peek" id="peek" role="button" aria-label="Press and hold to reveal">${esc(GROUP.names[target])}</div>
+    <p class="sub" style="margin-bottom:18px">Press and hold the name to peek.</p>
+    <button class="btn green" id="back">🙈 Back to the forest</button></div>`);
+  const p = $("#peek"), on = e => { e.preventDefault(); p.classList.add("show"); }, off = () => p.classList.remove("show");
+  p.addEventListener("pointerdown", on); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => p.addEventListener(ev, off));
+  p.addEventListener("keydown", e => { if(e.key === " " || e.key === "Enter") p.classList.toggle("show"); }); p.tabIndex = 0;
+  $("#back").onclick = () => { SFX.tap(); forest(); };
+}
+
+/* ============== the wheel ============== */
+let POOL = [], POOL_IDX = [], N = 1, SEG = 360;
+const SKIN = [
+  { paper: "#C1121F", rib: "#FFFFFF", edge: "#e6d6d8", text: "#FFFFFF" },
+  { paper: "#004B23", rib: "#C1121F", edge: "#8a0c16", text: "#FFFFFF" },
+  { paper: "#FFFFFF", rib: "#004B23", edge: "#00331a", text: "#C1121F" },
+];
+const skinOf = k => SKIN[(N % 3 === 1 && k === N - 1 && N > 1) ? 1 : k % 3];
+let wc = null, wg = null, W = 0, DPR = 1;
+const fc = $("#fx"), fg = fc.getContext("2d"), sc = $("#snow"), sg = sc.getContext("2d");
+function resize(){
+  DPR = Math.min(2, devicePixelRatio || 1);
+  if(wc){ W = wc.clientWidth; wc.width = W * DPR; wc.height = Math.round(W * 1.1 * DPR); }
+  fc.width = innerWidth * DPR; fc.height = innerHeight * DPR; sc.width = innerWidth * DPR; sc.height = innerHeight * DPR;
+}
+addEventListener("resize", resize); resize();
+let lastSlot = null, cued = {}, ON_DONE = null;
+function teardownWheel(){ wc = null; wg = null; SPIN = null; REVEAL = null; $("#after").classList.remove("on"); $("#shade").classList.remove("on"); }
+
+function wheelScreen(i, pin, pool){
+  POOL_IDX = pool; POOL = pool.map(k => GROUP.names[k]); N = POOL.length; SEG = 360 / N; base = rand(360);
+  show(`<div class="turn"><small>${esc(GROUP.names[i])}'s turn</small><h1>Who's your Christmas friend?</h1></div>
+    <canvas id="wheel" role="img" aria-label="Prize wheel with ${N} names"></canvas>
+    <button class="btn" id="spin" style="max-width:380px;margin:0 auto">🎁 Spin the wheel</button>
+    <p class="hint" style="margin-top:10px">or flick the wheel with your finger</p>`);
+  wc = $("#wheel"); wg = wc.getContext("2d"); resize();
+  let busy = false;
+  const go = async (power = .6) => {
+    if(busy) return; busy = true; $("#spin").disabled = true;
+    let r;
+    try{ r = await API.spin(CODE, i, pin); }catch(e){ busy = false; $("#spin").disabled = false; toast(errMsg(e)); return; }
+    let k = POOL_IDX.indexOf(r.target);
+    if(k < 0){ POOL_IDX.push(r.target); POOL.push(GROUP.names[r.target]); N = POOL.length; SEG = 360 / N; k = N - 1; }   // safety net: never spin to a wrong name
+    if(!GROUP.done.includes(i)) GROUP.done.push(i);
+    startSpin(k, power);
+    ON_DONE = () => { REVEAL.label = `${GROUP.names[i]}, your Christmas friend is`; };
+  };
+  $("#spin").onclick = () => go(.4 + rand(60) / 100);
+  let f0 = null;
+  wc.addEventListener("pointerdown", e => { f0 = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  wc.addEventListener("pointerup", e => { if(!f0) return; const d = Math.hypot(e.clientX - f0.x, e.clientY - f0.y), dt = performance.now() - f0.t; f0 = null; if(d > 30 && dt < 600) go(clamp(d / dt / 2.5)); });
+}
+function startSpin(k, power){
+  const t0 = now(), a0 = angleAt(t0);
+  const inSlice = (.18 + rand(640) / 1000) * SEG, goal = k * SEG + inSlice;
+  const turns = 5 + rand(3) + Math.round(power * 2);
+  const a1 = a0 + turns * 360 + ((((-goal) - a0) % 360) + 360) % 360;
+  SPIN = { t0, a0, a1, over: reduce ? 0 : (.12 + rand(450) / 1000) * SEG, dur: reduce ? 400 : 5500 + rand(2000), target: k };
+  cued = {}; lastSlot = null;
+}
+function startReveal(t0){
+  base = SPIN.a1;
+  const rect = wc.getBoundingClientRect();
+  REVEAL = { t0, name: POOL[SPIN.target], skin: skinOf(SPIN.target), label: "Your Christmas friend is",
+    from: { x: rect.left + rect.width / 2, y: rect.top + rect.width * .6 - rect.width * .445 * .7 } };
+  if(ON_DONE) ON_DONE();
+  $("#shade").classList.add("on");
+}
+$("#afterBtn").onclick = () => { SFX.tap(); forest(); };
+
+/* ============== one loop draws snow, wheel and reveal; sounds fire on events ============== */
+function frame(){
+  const t = now();
+  drawSnow(t);
+  if(wc && wg) drawWheel(t);
+  drawReveal(t);
+  if(SPIN && wc && frozen === null){
+    const u = t - SPIN.t0, a = angleAt(t), slot = Math.floor(wheelPos(a) / SEG);
+    if(u > 0) cue("windup", SFX.windup);
+    if(u > TA) cue("launch", SFX.launch);
+    if(lastSlot !== null && slot !== lastSlot){ SFX.tick(clamp(speedAt(t))); if(navigator.vibrate && speedAt(t) < .15) try{ navigator.vibrate(6); }catch(e){} }
+    lastSlot = slot;
+    if(u > TA + SPIN.dur + TS){ cue("settle", SFX.settle); if(!REVEAL) startReveal(t + 250); }
+  }
+  if(REVEAL && frozen === null){
+    const r = t - REVEAL.t0;
+    if(r > 0) cue("pop", SFX.pop);
+    if(r > RV.arc + 80) cue("shake", () => { SFX.shake(); setTimeout(SFX.shake, 230); });
+    if(r > RV.shake) cue("rustle", SFX.rustle);
+    if(r > RV.untie) cue("lid", SFX.lid);
+    if(r > RV.lid - 150) cue("jingle", SFX.jingle);
+    if(r > RV.name + 200) cue("after", () => $("#after").classList.add("on"));
+  }
+  requestAnimationFrame(frame);
+}
+function cue(name, fn){ if(!cued[name]){ cued[name] = 1; fn(); } }
+requestAnimationFrame(frame);
+
+/* ============== boot ============== */
+(async () => {
+  const mode = await detect();
+  if(mode === "nodb"){ show(`<div class="card stack">${mascot("Almost ready! The app is online, but its database isn't connected yet.")}<p class="sub">Organiser: in Vercel, open this project → Storage → add Upstash Redis → connect it, then redeploy.</p></div>`); return; }
+  $("#modePill").hidden = LIVE;
+  readURL();
+  CODE ? forest() : home();
+})();
+}
+</script>
+</body>
+</html>

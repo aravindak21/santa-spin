@@ -1,0 +1,7 @@
+{
+  "name": "santa-spin",
+  "private": true,
+  "type": "module",
+  "description": "Santa Spin: a Secret Santa wheel for a group on different phones.",
+  "dependencies": { "@upstash/redis": "^1.34.0" }
+}
