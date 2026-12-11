@@ -4,7 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#004B23">
-<title>Santa Spin · Secret Santa Wheel</title>
+<title>Santa Spin · Free Secret Santa Wheel that keeps couples apart</title>
+<meta name="description" content="Free Secret Santa generator with a spin wheel. Couples and families never draw each other, no sign-up or emails, and nobody can see the pairs, not even the organiser. Everyone spins from their own phone.">
+<link rel="canonical" href="https://santa-spin.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Santa Spin">
+<meta property="og:url" content="https://santa-spin.vercel.app/">
+<meta property="og:title" content="Santa Spin 🎁 Spin the wheel to find your Secret Santa">
+<meta property="og:description" content="Couples & families never get each other. No sign-up. Even the organiser can't peek.">
+<meta property="og:image" content="https://santa-spin.vercel.app/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Santa Spin: a Christmas prize wheel with mystery presents">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://santa-spin.vercel.app/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+{"@type":"WebApplication","name":"Santa Spin","url":"https://santa-spin.vercel.app/","applicationCategory":"LifestyleApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Free Secret Santa wheel. Households never draw each other, no sign-up, nobody can see the pairs."},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Is Santa Spin free?","acceptedAnswer":{"@type":"Answer","text":"Yes. No sign-up, no emails, no ads."}},
+{"@type":"Question","name":"Can I stop couples from getting each other?","acceptedAnswer":{"@type":"Answer","text":"Yes. Put people who live together in the same house during setup and they will never draw each other."}},
+{"@type":"Question","name":"Can the organiser see who got who?","acceptedAnswer":{"@type":"Answer","text":"No. The pairs are drawn once on the server and each phone only ever sees its own match, so the organiser can play too."}},
+{"@type":"Question","name":"Does everyone need to be in the same place?","acceptedAnswer":{"@type":"Answer","text":"No. Share the link on WhatsApp and everyone spins from their own phone, wherever they are."}}]}]}</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="alternate icon" href="/favicon.ico">
@@ -79,6 +99,12 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 @keyframes lineIn{from{opacity:0;transform:translateY(6px)}}
 .install{display:flex;gap:12px;align-items:center}
 .install .ico{width:46px;height:46px;border-radius:12px;flex-shrink:0}
+
+.about{color:#e3f1e8;margin-top:26px;padding:0 4px 10px;font-size:15px;line-height:1.55}
+.about h2{color:#fff;font-size:22px;margin-bottom:8px}.about h3{color:#fff;font-size:16px;margin:14px 0 2px}
+.about ol{padding-left:22px;margin:10px 0}.about li{margin-bottom:6px}
+body:not(.on-home) .about{display:none}
+.diy{display:block;text-align:center;color:#ffe9a6;font-weight:900;font-size:15px;margin-top:18px;text-decoration:underline;text-underline-offset:3px}
 
 /* Sprucey */
 .mascot-row{display:flex;align-items:flex-end;gap:10px;margin:2px 0 14px}
@@ -204,6 +230,18 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
     <button class="ibtn" id="soundBtn" aria-label="Sound"></button>
   </header>
   <main id="view"><div class="spinner"></div></main>
+  <section id="about" class="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">The free Secret Santa wheel for families</h2>
+    <p>Santa Spin draws your Secret Santa in secret, then everyone spins a Christmas wheel on their own phone to find out who they got. No sign-up, no emails, no ads.</p>
+    <ol>
+      <li><b>Add your group.</b> Type the names and mark who lives together, so couples and families never draw each other.</li>
+      <li><b>Share one link.</b> Send it to your group chat. Everyone taps their own name, and it locks to their phone.</li>
+      <li><b>Spin!</b> Each person spins and watches a present open with their Christmas friend inside.</li>
+    </ol>
+    <h3>Can the organiser see the pairs?</h3><p>No. The draw is made once on the server and each phone only ever sees its own match, so the organiser plays too.</p>
+    <h3>Does everyone need to be together?</h3><p>No. It works across houses, towns and countries. Everyone just needs the link.</p>
+    <h3>What if one house is huge?</h3><p>A fair draw needs every household to be at most half the group. Santa Spin checks this for you before drawing.</p>
+  </section>
 </div>
 <div class="after" id="after"><button class="btn green" id="afterBtn">🙈 Hide it &amp; back to the forest</button><p>Keep it secret! You can peek again from your tree.</p></div>
 <script>
@@ -575,7 +613,7 @@ const ERR = {
   TAKEN: "That name is already being used on someone else's phone.", BAD: "Something's off with this phone. Try reloading the page.",
   HOUSES: "One household is more than half the group, so a fair draw isn't possible. Split it up or add more people.",
   NOT_FOUND: "Hmm, that group doesn't exist (or it expired).", NETWORK: "Can't reach the North Pole. Check your connection and try again.",
-  NO_DB: "The app's database isn't connected yet.", NOT_ORGANISER: "Only the organiser can do that.", ALREADY_DREW: "They've already spun, so their name stays locked to their phone.",
+  NO_DB: "The app's database isn't connected yet.", SLOW_DOWN: "Whoa, lots of groups from here! Try again in a little while.", NOT_ORGANISER: "Only the organiser can do that.", ALREADY_DREW: "They've already spun, so their name stays locked to their phone.",
 };
 const errMsg = e => ERR[e && e.code] || ERR.NETWORK;
 
@@ -613,7 +651,7 @@ const TREE = lit => `<svg viewBox="0 0 60 72" aria-hidden="true">
   <g class="gift"><rect x="41" y="58" width="14" height="12" rx="2" fill="#C1121F"/><rect x="46.5" y="58" width="3" height="12" fill="#fff"/><path d="M48 58q-5-6-6 0M48 58q5-6 6 0" stroke="#fff" stroke-width="2" fill="none"/></g></svg>`;
 
 /* ============== screens ============== */
-function show(html){ clearInterval(pollTimer); pollTimer = null; teardownWheel(); view.innerHTML = `<section class="screen">${html}</section>`; scrollTo(0, 0); }
+function show(html){ clearInterval(pollTimer); pollTimer = null; teardownWheel(); document.body.classList.remove("on-home"); view.innerHTML = `<section class="screen">${html}</section>`; scrollTo(0, 0); }
 $("#homeBtn").onclick = () => { SFX.tap(); CODE ? forest() : home(); };
 
 /* ---- home ---- */
@@ -634,6 +672,7 @@ function home(){
       <div class="err" id="err"></div>
       <button class="btn green" id="join">Join the group</button>
     </div>`);
+  document.body.classList.add("on-home");
   $("#new").onclick = () => { SFX.tap(); setup(); };
   if(last) $("#last").onclick = () => { CODE = last; setURL(); forest(); };
   const join = () => { const c = $("#code").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); if(c.length !== 6){ $("#err").textContent = "Codes are 6 letters and numbers."; $("#code").classList.add("bad"); SFX.oops(); return; }
@@ -779,12 +818,14 @@ async function forest(){
         <button class="btn ghost light small" id="invite">🔗 Invite link</button>
         ${me && !GROUP.done.includes(me.i) ? `<button class="btn ghost light small" id="notme">Not ${esc(GROUP.names[me.i])}? Let go of this name</button>` : ""}
       </div>
-      ${isOrganiser() ? organiserCard() : ""}`;
+      ${isOrganiser() ? organiserCard() : ""}
+      <a class="diy" href="${esc(appBase())}" id="diy">🎄 Run a Secret Santa for another group</a>`;
   };
   show(draw());
   const wire = () => {
     view.querySelectorAll(".tree").forEach(b => b.onclick = () => { SFX.tap(); Promise.resolve(signIn(+b.dataset.i)).catch(e => e.code === "TAKEN" ? refused(+b.dataset.i) : toast(errMsg(e))); });
     $("#invite").onclick = () => { SFX.tap(); share(false); };
+    $("#diy").onclick = e => { e.preventDefault(); SFX.tap(); CODE = null; GROUP = null; setURL(); setup(); };
     if($("#notme")) $("#notme").onclick = async () => { const me = myself(); try{ await API.release(CODE, me.i, TOKEN, me.i); }catch(e){ return toast(errMsg(e)); } ls.del(meKey()); toast("Done. Now tap your real name."); forest(); };
     if(isOrganiser()) wireOrganiser();
   };
@@ -800,7 +841,7 @@ async function forest(){
       fresh.forEach(i => { const el = view.querySelector(`.tree[data-i="${i}"]`); if(el){ el.classList.add("lit-now"); } });
       if(fresh.length) SFX.yay();
     }
-  }, 8000);
+  }, 15000);
 }
 function problem(e){
   show(`<div class="card stack">${mascot(esc(errMsg(e)))}
