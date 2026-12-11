@@ -170,6 +170,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
     <button class="logo" id="homeBtn" aria-label="Santa Spin home">Santa <b>Spin</b></button>
     <span class="sp"></span>
     <span class="pill" id="modePill" hidden>Preview · this device only</span>
+    <button class="ibtn" id="resetBtn" aria-label="Start over" title="Start over"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
     <button class="ibtn" id="soundBtn" aria-label="Sound"></button>
   </header>
   <main id="view"><div class="spinner"></div></main>
@@ -436,9 +437,10 @@ const ls = { get(k, d = null){ try{ const v = localStorage.getItem(k); return v 
 function toast(msg){ document.querySelectorAll(".toast").forEach(t => t.remove()); const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 async function copy(text){ try{ await navigator.clipboard.writeText(text); toast("Copied!"); }catch(e){ prompt("Copy this:", text); } }
 function holdButton(btn, ms, done){
-  const fill = btn.querySelector(".fill"); let anim;
-  const start = e => { e.preventDefault(); anim = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, fill: "forwards" }); anim.onfinish = done; };
-  const stop = () => { if(anim && anim.playState !== "finished") anim.cancel(); };
+  // press and hold: a timer decides (reliable everywhere), the fill bar is just the visual
+  const fill = btn.querySelector(".fill"); let anim, timer;
+  const start = e => { e.preventDefault(); clearTimeout(timer); anim = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, fill: "forwards" }); timer = setTimeout(() => { timer = null; done(); }, ms); };
+  const stop = () => { if(timer){ clearTimeout(timer); timer = null; if(anim) anim.cancel(); } };
   btn.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
   btn.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); done(); } });
 }
@@ -497,6 +499,7 @@ const Remote = {
   turn: (g, i, token) => Remote.call("turn", { g, i, token }),
   spin: (g, i, token) => Remote.call("spin", { g, i, token }),
   release: (g, i, token, who) => Remote.call("release", { g, i, token, who }),
+  reset: (g, i, token) => Remote.call("reset", { g, i, token }),
 };
 // Same rules as the server: no self, no one picked twice, never someone from your own house.
 function feasible(n, house){ const size = {}; house.forEach(h => { if(h != null) size[h] = (size[h] || 0) + 1; }); return Math.max(1, ...Object.values(size)) * 2 <= n; }
@@ -525,6 +528,8 @@ const Local = (() => {
       if(!G.done.includes(i)) G.done.push(i); save(d); return { target: G.target[i] }; },
     async release(g, i, token, who){ await wait(); const d = db(), G = get(d, g); if(G.claims[i] !== token) fail("TAKEN");
       if(who !== i && i !== G.organiser) fail("NOT_ORGANISER"); if(G.done.includes(who)) fail("ALREADY_DREW"); delete G.claims[who]; save(d); return { ok: true }; },
+    async reset(g, i, token){ await wait(); const d = db(), G = get(d, g); if(i !== G.organiser) fail("NOT_ORGANISER"); if(G.claims[i] !== token) fail("TAKEN");
+      G.target = derangeHouses(G.names.length, G.house); G.claims = {}; G.done = []; save(d); return { ok: true }; },
   };
 })();
 let API = Local, LIVE = false;
@@ -774,6 +779,36 @@ function wireOrganiser(){
   $("#pinChips").onclick = e => { const c = e.target.closest(".chip"); if(!c || c.disabled) return; view.querySelectorAll("#pinChips .chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); pick = +c.dataset.i; $("#resetPin").disabled = false; $("#resetPin span:last-child").textContent = `Hold to unlock ${GROUP.names[pick]}`; SFX.tap(); };
   holdButton($("#resetPin"), 1200, async () => { if(pick == null) return; try{ await API.release(CODE, me.i, TOKEN, pick); toast(`${GROUP.names[pick]} can now join from any phone.`); SFX.yay(); forest(); }catch(e){ toast(errMsg(e)); } });
 }
+
+/* ---- start over: a popup that asks "are you sure?" ---- */
+$("#resetBtn").onclick = async () => {
+  SFX.tap();
+  if(CODE && !GROUP){ try{ await loadGroup(); }catch(e){} }
+  const org = CODE && GROUP && isOrganiser();
+  const ov = document.createElement("div"); ov.className = "sheet-wrap";
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="Start over">
+    <div style="font-size:50px;line-height:1">🔄</div>
+    <h2>Start over?</h2>
+    ${CODE ? `<p class="sub">Are you sure? Pick what you want to reset.</p>` : `<p class="sub">This clears anything half-typed and opens a fresh setup.</p>`}
+    <button class="btn" id="fresh">🆕 Start a brand-new Secret Santa</button>
+    ${CODE ? `<p class="sub" style="font-size:13px;margin-top:-4px">Forgets ${org ? "this group" : "group " + esc(CODE)} on <b>this phone</b> only. Use this to hand the app to someone else.</p>` : ""}
+    ${org ? `<button class="btn white hold" id="redraw"><span class="fill"></span><span>Hold to re-draw this group</span></button>
+      <p class="sub" style="font-size:13px;margin-top:-4px">Wipes <b>everyone's</b> results and unlocks every name. Same link, same houses, brand-new secret pairs. Everyone spins again.</p>` : ""}
+    <button class="btn ghost" id="cancel">No, keep everything</button></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.querySelector("#cancel").onclick = () => { SFX.tap(); close(); };
+  ov.onclick = e => { if(e.target === ov) close(); };
+  ov.querySelector("#fresh").onclick = () => {
+    if(CODE){ ls.del("ss.me." + CODE); }
+    ls.del("ss.last"); ls.del("ss.draft2"); CODE = null; GROUP = null; setURL(); close(); SFX.yay(); toast("Fresh start! 🎄"); setup();
+  };
+  if(org) holdButton(ov.querySelector("#redraw"), 1500, async () => {
+    const me = myself();
+    try{ await API.reset(CODE, me.i, TOKEN); }catch(e){ close(); return toast(errMsg(e)); }
+    ls.del(meKey()); close(); SFX.jingle(); toast("New secret draw made. Everyone can spin again!"); forest();
+  });
+};
 
 /* ---- who are you: tap your name once, confirm, and it locks to this phone ---- */
 function signIn(i){
