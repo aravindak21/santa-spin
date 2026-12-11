@@ -89,6 +89,17 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 .msg{white-space:pre-wrap;background:#e7f7ec;border:2px solid #c8ead3;border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:15px;font-weight:700;color:#173b25;line-height:1.45;word-break:break-word}
 .tree{position:relative}
 .tree .org{position:absolute;top:-10px;right:-4px;font-size:24px;font-style:normal;filter:drop-shadow(0 2px 0 #0004)}
+.house{border:3px solid color-mix(in srgb,var(--hc) 35%,#fff);border-radius:18px;padding:12px;background:color-mix(in srgb,var(--hc) 7%,#fff);cursor:pointer}
+.house.on{border-color:var(--hc);box-shadow:0 4px 0 color-mix(in srgb,var(--hc) 60%,#000)}
+.house-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--hc)}
+.house-top span{font-size:12px;color:var(--muted)}
+.chip.in{background:var(--hc);color:#fff}
+.chip.add{background:#fff;border:2px dashed var(--line);color:var(--ink)}
+.pool{margin-top:10px;padding-top:10px;border-top:2px dashed var(--line)}
+.sheet-wrap{position:fixed;inset:0;z-index:30;background:#001a0cb3;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0}}
+.sheet{width:min(520px,100%);background:#fff;border-radius:28px 28px 0 0;padding:26px 22px calc(24px + env(safe-area-inset-bottom));text-align:center;display:flex;flex-direction:column;gap:12px;animation:up .35s var(--out)}
+@keyframes up{from{transform:translateY(100%)}}
 /* forest + progress */
 .prog{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .bar{flex:1;height:18px;border-radius:99px;background:#ffffff2e;overflow:hidden}
@@ -111,20 +122,9 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 @keyframes litnow{30%{transform:scale(1.18) rotate(-4deg)}}
 .hint{color:#ffffffcc;text-align:center;font-size:14px}
 
-/* PIN */
-.pin{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;gap:10px;padding-top:6px}
-.pin .who{font-size:34px;font-weight:900;text-shadow:0 3px 0 var(--green-d);line-height:1.1}
-.dots{display:flex;gap:16px;margin:14px 0 6px}
-.dots i{width:20px;height:20px;border-radius:50%;border:3px solid #fff;transition:background .15s,transform .15s}
-.dots i.on{background:#fff;transform:scale(1.1)}
-.dots.bad{animation:shake .4s}
-.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:12px;margin-top:8px}
-.key{height:64px;border-radius:18px;background:#fff;color:var(--green);font-size:28px;font-weight:900;box-shadow:0 5px 0 #c9d8ce}
-.key:active{transform:translateY(5px);box-shadow:none}
-.key.fn{background:#ffffff22;color:#fff;box-shadow:0 5px 0 #00000033;font-size:22px}
-.pinmsg{min-height:1.4em;font-size:15px;color:#ffd6da}
-.remember{display:flex;align-items:center;gap:8px;font-size:14px;color:#ffffffdd;margin-top:6px}
-.remember input{width:20px;height:20px;accent-color:#18a558}
+/* pass / refused */
+.pass{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;gap:14px;padding:40px 10px}
+.pass .who{font-size:34px;font-weight:900;text-shadow:0 3px 0 var(--green-d);line-height:1.1}
 
 /* wheel */
 .turn{text-align:center;color:#fff}
@@ -492,37 +492,39 @@ const Remote = {
     if(!r.ok) throw Object.assign(new Error(j.error || "NETWORK"), { code: j.error || "NETWORK" });
     return j;
   },
-  create: (names, organiser) => Remote.call("create", { names, organiser }),
+  create: (names, organiser, houses) => Remote.call("create", { names, organiser, houses }),
   group: g => Remote.call("group?g=" + encodeURIComponent(g)),
-  turn: (g, i, pin) => Remote.call("turn", { g, i, pin }),
-  spin: (g, i, pin) => Remote.call("spin", { g, i, pin }),
-  admin: (g, i, pin, action, who) => Remote.call("admin", { g, i, pin, action, who }),
+  turn: (g, i, token) => Remote.call("turn", { g, i, token }),
+  spin: (g, i, token) => Remote.call("spin", { g, i, token }),
+  release: (g, i, token, who) => Remote.call("release", { g, i, token, who }),
 };
+// Same rules as the server: no self, no one picked twice, never someone from your own house.
+function feasible(n, house){ const size = {}; house.forEach(h => { if(h != null) size[h] = (size[h] || 0) + 1; }); return Math.max(1, ...Object.values(size)) * 2 <= n; }
+function derangeHouses(n, house){
+  const ok = (i, j) => i !== j && !(house[i] != null && house[i] === house[j]);
+  for(let t = 0; t < 200000; t++){ const p = [...Array(n).keys()]; for(let i = n - 1; i > 0; i--){ const j = rand(i + 1); [p[i], p[j]] = [p[j], p[i]]; } if(p.every((v, i) => ok(i, v))) return p; }
+  for(;;){ const free = new Set([...Array(n).keys()]), p = Array(n); let dead = false;
+    for(const i of shuffleArr([...Array(n).keys()])){ const c = [...free].filter(j => ok(i, j)); if(!c.length){ dead = true; break; } const j = c[rand(c.length)]; p[i] = j; free.delete(j); }
+    if(!dead) return p; }
+}
+function shuffleArr(a){ for(let i = a.length - 1; i > 0; i--){ const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const Local = (() => {
-  const K = "ss.preview.db", db = () => ls.get(K, { groups: {} }), save = d => ls.set(K, d);
+  const K = "ss.preview2.db", db = () => ls.get(K, { groups: {} }), save = d => ls.set(K, d);
   const fail = code => { throw Object.assign(new Error(code), { code }); };
   const wait = () => new Promise(r => setTimeout(r, 180));
-  const cr = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-  const derange = n => { for(;;){ const p = [...Array(n).keys()]; for(let i = n - 1; i > 0; i--){ const j = cr(i + 1); [p[i], p[j]] = [p[j], p[i]]; } if(p.every((v, i) => v !== i)) return p; } };
   const get = (d, g) => d.groups[g] || fail("NOT_FOUND");
-  function pin(G, i, p){
-    if(!/^\d{4}$/.test(p || "")) return "BAD";
-    G.fails[i] = G.fails[i] || 0; if(G.fails[i] >= 5) return "LOCKED";
-    if(G.pins[i] == null){ G.pins[i] = p; return "set"; }
-    if(G.pins[i] === p){ G.fails[i] = 0; return "ok"; }
-    G.fails[i]++; return "WRONG";
-  }
   return {
-    async create(names, organiser){ await wait(); const d = db(), chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let code = ""; for(let i = 0; i < 6; i++) code += chars[cr(chars.length)];
-      d.groups[code] = { names, organiser, target: derange(names.length), pins: {}, done: [], fails: {} }; save(d); return { code }; },
-    async group(g){ await wait(); const G = get(db(), g); return { names: G.names, organiser: G.organiser, done: G.done, hasPin: Object.keys(G.pins).map(Number) }; },
-    async turn(g, i, p){ await wait(); const d = db(), G = get(d, g), s = pin(G, i, p); save(d); if(!["ok", "set"].includes(s)) fail(s);
-      return G.done.includes(i) ? { pin: s, done: true, target: G.target[i] } : { pin: s, done: false }; },
-    async spin(g, i, p){ await wait(); const d = db(), G = get(d, g), s = pin(G, i, p); save(d); if(s !== "ok") fail(s);
+    async create(names, organiser, houses){ await wait(); if(!feasible(names.length, houses)) fail("HOUSES");
+      const d = db(), chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let code = ""; for(let i = 0; i < 6; i++) code += chars[rand(chars.length)];
+      d.groups[code] = { names, organiser, house: houses, target: derangeHouses(names.length, houses), claims: {}, done: [] }; save(d); return { code }; },
+    async group(g){ await wait(); const G = get(db(), g); return { names: G.names, organiser: G.organiser, house: G.house, done: G.done, claimed: Object.keys(G.claims).map(Number) }; },
+    async turn(g, i, token){ await wait(); const d = db(), G = get(d, g);
+      if(G.claims[i] == null) G.claims[i] = token; else if(G.claims[i] !== token) fail("TAKEN"); save(d);
+      return G.done.includes(i) ? { done: true, target: G.target[i] } : { done: false }; },
+    async spin(g, i, token){ await wait(); const d = db(), G = get(d, g); if(G.claims[i] !== token) fail("TAKEN");
       if(!G.done.includes(i)) G.done.push(i); save(d); return { target: G.target[i] }; },
-    async admin(g, i, p, action, who){ await wait(); const d = db(), G = get(d, g); if(i !== G.organiser) fail("NOT_ORGANISER"); const s = pin(G, i, p); save(d); if(s !== "ok") fail(s);
-      if(action !== "resetPin" || who === i || !(who in G.pins)) fail("WHO"); if(G.done.includes(who)) fail("ALREADY_DREW");
-      delete G.pins[who]; G.fails[who] = 0; save(d); return { ok: true }; },
+    async release(g, i, token, who){ await wait(); const d = db(), G = get(d, g); if(G.claims[i] !== token) fail("TAKEN");
+      if(who !== i && i !== G.organiser) fail("NOT_ORGANISER"); if(G.done.includes(who)) fail("ALREADY_DREW"); delete G.claims[who]; save(d); return { ok: true }; },
   };
 })();
 let API = Local, LIVE = false;
@@ -535,9 +537,10 @@ async function detect(){
   return "preview";
 }
 const ERR = {
-  WRONG: "That PIN doesn't match. Try again.", LOCKED: "Too many wrong tries. Wait 10 minutes, or ask the organiser to reset your PIN.",
-  BAD: "PINs are 4 numbers.", NOT_FOUND: "Hmm, that group doesn't exist (or it expired).", NETWORK: "Can't reach the North Pole. Check your connection and try again.",
-  NO_DB: "The app's database isn't connected yet.", NOT_ORGANISER: "Only the organiser can do that.", ALREADY_DREW: "They've already spun, so their PIN can't be reset.",
+  TAKEN: "That name is already being used on someone else's phone.", BAD: "Something's off with this phone. Try reloading the page.",
+  HOUSES: "One household is more than half the group, so a fair draw isn't possible. Split it up or add more people.",
+  NOT_FOUND: "Hmm, that group doesn't exist (or it expired).", NETWORK: "Can't reach the North Pole. Check your connection and try again.",
+  NO_DB: "The app's database isn't connected yet.", NOT_ORGANISER: "Only the organiser can do that.", ALREADY_DREW: "They've already spun, so their name stays locked to their phone.",
 };
 const errMsg = e => ERR[e && e.code] || ERR.NETWORK;
 
@@ -545,6 +548,7 @@ const errMsg = e => ERR[e && e.code] || ERR.NETWORK;
 const appBase = () => location.origin + location.pathname;
 let CODE = null, GROUP = null, pollTimer = null;
 const meKey = () => "ss.me." + CODE;
+const TOKEN = (() => { let t = ls.get("ss.device"); if(!/^[a-f0-9]{32}$/.test(t || "")){ t = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); ls.set("ss.device", t); } return t; })();
 const myself = () => ls.get(meKey());
 function setURL(){ try{ history.replaceState(null, "", CODE ? "?g=" + CODE : location.pathname); }catch(e){} }
 function readURL(){
@@ -602,9 +606,10 @@ function home(){
 }
 
 /* ---- setup (organiser) ---- */
+const HOUSE_COL = ["#C1121F", "#004B23", "#b8860b", "#6a3d9a", "#1f78b4", "#d35400", "#2c7a7b", "#8e44ad", "#c2185b", "#5d4037"];
 function setup(){
-  const st = ls.get("ss.draft", { count: 6, names: [], org: 0 });
-  if(st.org == null) st.org = 0;
+  const st = ls.get("ss.draft2", { count: 6, names: [], org: 0, house: [] });
+  let active = null;                         // the household new taps go into
   show(`<div class="card">
     ${mascot("How many elves are in your Secret Santa?")}
     <div class="counter"><button class="step" id="minus" aria-label="Fewer people">−</button>
@@ -612,31 +617,66 @@ function setup(){
       <button class="step" id="plus" aria-label="More people">+</button></div>
     <h2 style="margin-bottom:12px">Who's in?</h2>
     <div class="names" id="names"></div>
-    <h2 style="margin:6px 0 4px">Who's the organiser? 🎅</h2>
-    <p class="sub" style="margin-bottom:10px">They play too, so they can't see anyone's pair. They can only reset a forgotten PIN.</p>
+  </div>
+  <div class="card">
+    <h2>🏠 Who lives together?</h2>
+    <p class="sub" style="margin:4px 0 12px">Couples and families in the same house will <b>never</b> get each other. Make a house, then tap the people who live there.</p>
+    <div id="houses" class="stack"></div>
+    <button class="btn white" id="addHouse" style="margin-top:12px">+ Add a house</button>
+    <p class="sub" style="margin-top:12px;font-size:14px" id="loners"></p>
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:4px">Who's the organiser? 🎅</h2>
+    <p class="sub" style="margin-bottom:10px">They play too, so they can't see anyone's pair. They can only unlock a name if someone switches phones.</p>
     <div class="chips" id="orgChips" style="margin-bottom:16px"></div>
     <div class="err" id="err" style="margin-bottom:10px"></div>
     <button class="btn" id="make">🎁 Make the secret draw</button>
-    <p class="sub" style="margin-top:12px;text-align:center">The pairs are drawn once, in secret. Nobody gets themselves, and nobody is picked twice.</p>
+    <p class="sub" style="margin-top:12px;text-align:center">The pairs are drawn once, in secret. Nobody gets themselves, nobody is picked twice, and nobody gets someone from their own house.</p>
   </div>`);
   const box = $("#names");
-  const paint = () => { while(st.names.length < st.count) st.names.push("");
+  const label = i => (st.names[i] || "").trim() || "Name " + (i + 1);
+  const save = () => ls.set("ss.draft2", st);
+  const houseIds = () => [...new Set(st.house.slice(0, st.count).filter(h => h != null))].sort((a, b) => a - b);
+  const paintNames = () => { while(st.names.length < st.count) st.names.push(""); while(st.house.length < st.count) st.house.push(null);
     box.innerHTML = st.names.slice(0, st.count).map((v, i) => `<label class="nm"><span class="num">${i + 1}</span><input class="field" maxlength="18" placeholder="Name ${i + 1}" value="${esc(v)}" data-i="${i}" autocomplete="off" enterkeyhint="next"></label>`).join("");
-    $("#count").textContent = st.count; if(st.org >= st.count) st.org = 0; paintOrg(); ls.set("ss.draft", st); };
-  const paintOrg = () => { $("#orgChips").innerHTML = st.names.slice(0, st.count).map((v, i) => `<button class="chip ${i === st.org ? "sel" : ""}" data-i="${i}">${esc(v.trim() || "Name " + (i + 1))}</button>`).join(""); };
-  $("#orgChips").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; st.org = +c.dataset.i; paintOrg(); ls.set("ss.draft", st); SFX.tap(); };
-  paint();
-  box.oninput = e => { st.names[+e.target.dataset.i] = e.target.value; e.target.classList.remove("bad"); paintOrg(); ls.set("ss.draft", st); };
-  box.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); const nx = box.querySelector(`[data-i="${+e.target.dataset.i + 1}"]`); nx ? nx.focus() : $("#make").click(); } };
-  const set = d => { const c = Math.max(3, Math.min(30, st.count + d)); if(c === st.count) return SFX.oops(); st.count = c; paint(); SFX.tap(); if(d > 0) box.lastElementChild.querySelector("input").focus(); };
+    $("#count").textContent = st.count; paintRest(); };
+  const paintRest = () => {
+    if(st.org >= st.count) st.org = 0;
+    $("#orgChips").innerHTML = st.names.slice(0, st.count).map((_, i) => `<button class="chip ${i === st.org ? "sel" : ""}" data-i="${i}">${esc(label(i))}</button>`).join("");
+    const ids = houseIds(); if(active != null && !ids.includes(active) && st._pending !== active) active = null;
+    const all = [...ids]; if(st._pending != null && !all.includes(st._pending)) all.push(st._pending);
+    $("#houses").innerHTML = all.map((h, k) => { const members = st.house.slice(0, st.count).map((x, i) => x === h ? i : -1).filter(i => i >= 0);
+      return `<div class="house ${h === active ? "on" : ""}" data-h="${h}" style="--hc:${HOUSE_COL[h % HOUSE_COL.length]}">
+        <div class="house-top"><b>🏠 House ${k + 1}</b><span>${h === active ? "Tap names below to add" : "Tap to edit"}</span></div>
+        <div class="chips">${members.length ? members.map(i => `<button class="chip in" data-i="${i}" data-h="${h}" title="Remove from this house">${esc(label(i))} ✕</button>`).join("") : `<span class="sub" style="font-size:14px">Nobody yet</span>`}</div>
+        ${h === active ? `<div class="chips pool">${st.names.slice(0, st.count).map((_, i) => st.house[i] == null ? `<button class="chip add" data-i="${i}">+ ${esc(label(i))}</button>` : "").join("") || `<span class="sub" style="font-size:14px">Everyone is in a house.</span>`}</div>` : ""}
+      </div>`; }).join("");
+    const alone = st.names.slice(0, st.count).map((_, i) => st.house[i] == null ? label(i) : null).filter(Boolean);
+    $("#loners").textContent = ids.length ? (alone.length ? `Living on their own: ${alone.join(", ")}` : "") : "Everyone lives on their own? Then skip this.";
+    save();
+  };
+  paintNames();
+  box.oninput = e => { st.names[+e.target.dataset.i] = e.target.value; e.target.classList.remove("bad"); paintRest(); };
+  box.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); const nx = box.querySelector(`[data-i="${+e.target.dataset.i + 1}"]`); nx ? nx.focus() : $("#addHouse").focus(); } };
+  const set = d => { const c = Math.max(3, Math.min(30, st.count + d)); if(c === st.count) return SFX.oops(); st.count = c; paintNames(); SFX.tap(); if(d > 0) box.lastElementChild.querySelector("input").focus(); };
   $("#minus").onclick = () => set(-1); $("#plus").onclick = () => set(1);
+  $("#orgChips").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; st.org = +c.dataset.i; paintRest(); SFX.tap(); };
+  $("#addHouse").onclick = () => { const used = houseIds(); let h = 0; while(used.includes(h) || h === st._pending) h++; st._pending = h; active = h; paintRest(); SFX.tap(); };
+  $("#houses").onclick = e => {
+    const add = e.target.closest(".chip.add"), out = e.target.closest(".chip.in"), card = e.target.closest(".house");
+    if(add){ st.house[+add.dataset.i] = active; if(st._pending === active) st._pending = null; SFX.key(); return paintRest(); }
+    if(out){ st.house[+out.dataset.i] = null; SFX.tap(); return paintRest(); }
+    if(card){ active = +card.dataset.h; paintRest(); }
+  };
   $("#make").onclick = async () => {
     const names = st.names.slice(0, st.count).map(s => s.trim().replace(/\s+/g, " ")), inputs = [...box.querySelectorAll("input")];
     const seen = new Set(); let bad = -1, msg = "";
     names.forEach((n, i) => { if(bad >= 0) return; if(!n){ bad = i; msg = "Every elf needs a name!"; } else if(seen.has(n.toLowerCase())){ bad = i; msg = `Two people called "${n}". Add a last initial?`; } seen.add(n.toLowerCase()); });
-    if(bad >= 0){ $("#err").textContent = msg; inputs[bad].classList.add("bad"); inputs[bad].focus(); return SFX.oops(); }
+    if(bad >= 0){ $("#err").textContent = msg; inputs[bad].classList.add("bad"); inputs[bad].scrollIntoView({ block: "center" }); inputs[bad].focus(); return SFX.oops(); }
+    const houses = st.house.slice(0, st.count).map(h => h == null ? null : h);
+    if(!feasible(names.length, houses)){ $("#err").textContent = ERR.HOUSES; return SFX.oops(); }
     const b = $("#make"); b.disabled = true; b.textContent = "Wrapping the draw…";
-    try{ const r = await API.create(names, st.org); CODE = r.code; ls.set("ss.last", CODE); ls.del("ss.draft"); setURL(); SFX.yay(); share(true); }
+    try{ const r = await API.create(names, st.org, houses); CODE = r.code; ls.set("ss.last", CODE); ls.del("ss.draft2"); setURL(); SFX.yay(); share(true); }
     catch(e){ b.disabled = false; b.textContent = "🎁 Make the secret draw"; $("#err").textContent = errMsg(e); SFX.oops(); }
   };
 }
@@ -644,7 +684,7 @@ function setup(){
 /* ---- share ---- */
 const inviteText = () => `🎄 Secret Santa time! 🎁
 
-Tap the link, find your name in the forest and pick a 4-digit PIN (only you should know it). Then spin the wheel to find out who your Christmas friend is!
+Tap the link, find your name in the forest and tap it. Use your OWN phone: your name locks to it. Then spin the wheel to find out who your Christmas friend is!
 
 🤫 Shhh, keep it a secret. Nobody else can see who you got.
 
@@ -683,28 +723,28 @@ async function forest(){
     return `<div class="prog"><div class="bar"><i style="width:${d / n * 100}%"></i></div><b>${d}/${n}</b></div>
       ${mascot(msg)}
       <div class="forest" id="trees">${GROUP.names.map((nm, i) => `<button class="tree ${GROUP.done.includes(i) ? "done" : ""} ${me && me.i === i ? "me" : ""}" data-i="${i}" aria-label="${esc(nm)}${i === GROUP.organiser ? ", organiser" : ""}${GROUP.done.includes(i) ? ", has drawn" : ""}">${i === GROUP.organiser ? '<em class="org" title="Organiser">🎅</em>' : ""}${TREE(GROUP.done.includes(i))}<span>${esc(nm)}</span></button>`).join("")}</div>
-      <p class="hint">Lit trees have already drawn. Forgot yours? Tap your tree to peek again.</p>
+      <p class="hint">Lit trees have already drawn. Your tree has a white outline on your phone. Tap it again any time to peek.</p>
       <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn ghost light small" id="invite">🔗 Invite link</button>
-        ${me ? `<button class="btn ghost light small" id="notme">Not ${esc(GROUP.names[me.i])}? Switch</button>` : ""}
+        ${me && !GROUP.done.includes(me.i) ? `<button class="btn ghost light small" id="notme">Not ${esc(GROUP.names[me.i])}? Let go of this name</button>` : ""}
       </div>
       ${isOrganiser() ? organiserCard() : ""}`;
   };
   show(draw());
   const wire = () => {
-    view.querySelectorAll(".tree").forEach(b => b.onclick = () => { SFX.tap(); signIn(+b.dataset.i); });
+    view.querySelectorAll(".tree").forEach(b => b.onclick = () => { SFX.tap(); Promise.resolve(signIn(+b.dataset.i)).catch(e => e.code === "TAKEN" ? refused(+b.dataset.i) : toast(errMsg(e))); });
     $("#invite").onclick = () => { SFX.tap(); share(false); };
-    if($("#notme")) $("#notme").onclick = () => { ls.del(meKey()); toast("Signed out on this device."); forest(); };
+    if($("#notme")) $("#notme").onclick = async () => { const me = myself(); try{ await API.release(CODE, me.i, TOKEN, me.i); }catch(e){ return toast(errMsg(e)); } ls.del(meKey()); toast("Done. Now tap your real name."); forest(); };
     if(isOrganiser()) wireOrganiser();
   };
   wire();
   // live updates: other phones lighting their trees
   pollTimer = setInterval(async () => {
     if(document.hidden) return;
-    const before = GROUP.done.slice(), pinsBefore = GROUP.hasPin.length;
+    const before = GROUP.done.slice(), pinsBefore = GROUP.claimed.length;
     try{ await loadGroup(); }catch(e){ return; }
     const fresh = GROUP.done.filter(i => !before.includes(i));
-    if(fresh.length || GROUP.hasPin.length !== pinsBefore){
+    if(fresh.length || GROUP.claimed.length !== pinsBefore){
       const y = scrollY; view.querySelector(".screen").innerHTML = draw(); wire(); scrollTo(0, y);
       fresh.forEach(i => { const el = view.querySelector(`.tree[data-i="${i}"]`); if(el){ el.classList.add("lit-now"); } });
       if(fresh.length) SFX.yay();
@@ -717,74 +757,59 @@ function problem(e){
   $("#retry").onclick = () => forest(); $("#homeB").onclick = () => { ls.del("ss.last"); home(); };
 }
 
-/* ---- organiser tools: only for the organiser, signed in with their own PIN. No way to see pairs. ---- */
+/* ---- organiser tools: only for the organiser on their own phone. No way to see pairs. ---- */
 const isOrganiser = () => { const me = myself(); return !!(me && GROUP && me.i === GROUP.organiser); };
 function organiserCard(){
-  const can = i => GROUP.hasPin.includes(i) && !GROUP.done.includes(i) && i !== GROUP.organiser;
+  const can = i => GROUP.claimed.includes(i) && !GROUP.done.includes(i) && i !== GROUP.organiser;
   return `<div class="card stack" style="margin-top:18px">
     <h2>🎅 Organiser tools</h2>
-    <p class="sub">Someone forgot their PIN before spinning? Pick them, then hold to reset. They'll choose a new one.</p>
+    <p class="sub">Someone tapped the wrong name, or wants to use a different phone? Pick them, then hold to unlock their name.</p>
     <div class="chips" id="pinChips">${GROUP.names.map((n, i) => `<button class="chip" data-i="${i}" ${can(i) ? "" : "disabled"}>${esc(n)}</button>`).join("")}</div>
-    <button class="btn white hold" id="resetPin" disabled><span class="fill"></span><span>Hold to reset PIN</span></button>
-    <p class="sub" style="font-size:13px">You're playing too, so you can't see anyone's pair. PINs can't be reset after someone has spun, so nobody can peek at their result.</p>
+    <button class="btn white hold" id="resetPin" disabled><span class="fill"></span><span>Hold to unlock a name</span></button>
+    <p class="sub" style="font-size:13px">You're playing too, so you can't see anyone's pair. Names can't be unlocked after that person has spun, so nobody can peek at their result.</p>
   </div>`;
 }
 function wireOrganiser(){
   let pick = null; const me = myself();
-  $("#pinChips").onclick = e => { const c = e.target.closest(".chip"); if(!c || c.disabled) return; view.querySelectorAll("#pinChips .chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); pick = +c.dataset.i; $("#resetPin").disabled = false; $("#resetPin span:last-child").textContent = `Hold to reset ${GROUP.names[pick]}'s PIN`; SFX.tap(); };
-  holdButton($("#resetPin"), 1200, async () => { if(pick == null) return; try{ await API.admin(CODE, me.i, me.pin, "resetPin", pick); toast(`${GROUP.names[pick]} can now set a new PIN.`); SFX.yay(); forest(); }catch(e){ toast(errMsg(e)); } });
+  $("#pinChips").onclick = e => { const c = e.target.closest(".chip"); if(!c || c.disabled) return; view.querySelectorAll("#pinChips .chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); pick = +c.dataset.i; $("#resetPin").disabled = false; $("#resetPin span:last-child").textContent = `Hold to unlock ${GROUP.names[pick]}`; SFX.tap(); };
+  holdButton($("#resetPin"), 1200, async () => { if(pick == null) return; try{ await API.release(CODE, me.i, TOKEN, pick); toast(`${GROUP.names[pick]} can now join from any phone.`); SFX.yay(); forest(); }catch(e){ toast(errMsg(e)); } });
 }
 
-/* ---- sign in: name + 4-digit PIN ---- */
+/* ---- who are you: tap your name once, confirm, and it locks to this phone ---- */
 function signIn(i){
-  const me = myself();
-  if(me && me.i === i) return takeTurn(i, me.pin, true);
-  const isNew = !GROUP.hasPin.includes(i), name = GROUP.names[i];
-  let stage = isNew ? "choose" : "enter", first = "", digits = "", busy = false;
-  show(`<div class="pin">
-    <div style="font-size:52px">${isNew ? "🎅" : "🔒"}</div>
-    <div class="sub white-t" id="pinTitle"></div>
-    <div class="who">${esc(name)}</div>
-    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
-    <div class="pinmsg" id="pinmsg"></div>
-    <div class="keypad" id="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="key" data-k="${n}">${n}</button>`).join("")}
-      <button class="key fn" data-k="back" aria-label="Back">←</button><button class="key" data-k="0">0</button><button class="key fn" data-k="del" aria-label="Delete">⌫</button></div>
-    <label class="remember"><input type="checkbox" id="remember" checked> Remember me on this phone</label>
-    <p class="hint" style="margin-top:6px">${isNew ? "Only you should know it. You'll need it to see your result again." : "Forgot it? The organiser can reset it."}</p>
-  </div>`);
-  const title = () => { $("#pinTitle").textContent = stage === "choose" ? `Hi! Choose a 4-digit PIN for` : stage === "confirm" ? "Type it again to be sure," : "Enter your PIN,"; };
-  const paint = () => view.querySelectorAll("#dots i").forEach((d, k) => d.classList.toggle("on", k < digits.length));
-  const bad = msg => { const d = $("#dots"); d.classList.remove("bad"); void d.offsetWidth; d.classList.add("bad"); $("#pinmsg").textContent = msg; digits = ""; paint(); SFX.oops(); };
-  title();
-  const press = async k => {
-    if(k === "back") return forest();
-    if(k === "del"){ digits = digits.slice(0, -1); return paint(); }
-    if(busy) return;
-    if(digits.length >= 4) return;
-    digits += k; SFX.key(); paint(); $("#pinmsg").textContent = "";
-    if(digits.length < 4) return;
-    if(stage === "choose"){ first = digits; digits = ""; stage = "confirm"; setTimeout(() => { title(); paint(); }, 160); return; }
-    busy = true; await new Promise(r => setTimeout(r, 160)); busy = false;
-    if(stage === "confirm" && digits !== first){ stage = "choose"; first = ""; title(); return bad("Those didn't match. Choose your PIN again."); }
-    const pin = digits;
-    try{ await takeTurn(i, pin, false, $("#remember").checked); }
-    catch(e){
-      if(e.code === "WRONG" && isNew){ bad("Someone just set a PIN for this name. Enter that PIN, or ask the organiser."); stage = "enter"; title(); }
-      else bad(errMsg(e));
-    }
-  };
-  $("#keypad").onclick = e => { const b = e.target.closest("[data-k]"); if(b) press(b.dataset.k); };
-  const kb = e => { if(!$("#keypad")) return removeEventListener("keydown", kb); if(/^\d$/.test(e.key)) press(e.key); else if(e.key === "Backspace") press("del"); else if(e.key === "Escape") press("back"); };
-  addEventListener("keydown", kb);
+  const me = myself(), name = GROUP.names[i];
+  if(me && me.i === i) return takeTurn(i);
+  if(me){ SFX.oops(); return toast(`This phone is already ${GROUP.names[me.i]}. Each person uses their own phone.`); }
+  if(GROUP.claimed.includes(i)){ SFX.oops(); return refused(i); }
+  const ov = document.createElement("div"); ov.className = "sheet-wrap";
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="Confirm your name">
+    <div style="font-size:54px;line-height:1">🎅</div>
+    <h2>Are you ${esc(name)}?</h2>
+    <p class="sub">Once you say yes, <b>${esc(name)}</b> is locked to this phone. Nobody else can open it.</p>
+    <button class="btn" id="yes">Yes, I'm ${esc(name)}</button>
+    <button class="btn ghost" id="no">No, go back</button></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.querySelector("#no").onclick = () => { SFX.tap(); close(); };
+  ov.onclick = e => { if(e.target === ov) close(); };
+  ov.querySelector("#yes").onclick = async () => { SFX.tap(); ov.querySelector("#yes").disabled = true;
+    try{ await takeTurn(i); close(); }catch(e){ close(); if(e.code === "TAKEN") refused(i); else toast(errMsg(e)); } };
 }
-
-async function takeTurn(i, pin, remembered, remember = true){
-  let r;
-  try{ r = await API.turn(CODE, i, pin); }
-  catch(e){ if(remembered){ ls.del(meKey()); GROUP.hasPin.includes(i) || GROUP.hasPin.push(i); return signIn(i); } throw e; }
-  if(remember) ls.set(meKey(), { i, pin }); else ls.del(meKey());
-  if(!GROUP.hasPin.includes(i)) GROUP.hasPin.push(i);
-  if(r.done) reminder(i, r.target); else wheelScreen(i, pin);
+function refused(i){
+  const name = GROUP.names[i], me = myself(); if(me && me.i === i) ls.del(meKey());   // the organiser unlocked it and someone else took it
+  show(`<div class="pass">
+    <div style="font-size:64px">🙅</div>
+    <div class="who">Not your tree!</div>
+    <p class="sub white-t" style="font-size:17px;max-width:320px">${esc(name)} has already joined on their own phone. No peeking at other people's presents!</p>
+    <button class="btn white" id="back" style="max-width:340px">🌲 Back to the forest</button>
+    <p class="hint">Is this really you on a new phone? Ask the organiser to unlock your name.</p></div>`);
+  $("#back").onclick = () => { SFX.tap(); forest(); };
+}
+async function takeTurn(i){
+  const r = await API.turn(CODE, i, TOKEN);
+  ls.set(meKey(), { i });
+  if(!GROUP.claimed.includes(i)) GROUP.claimed.push(i);
+  if(r.done) reminder(i, r.target); else wheelScreen(i);
 }
 
 /* ---- peek again ---- */
@@ -820,7 +845,7 @@ addEventListener("resize", resize); resize();
 let lastSlot = null, cued = {}, ON_DONE = null;
 function teardownWheel(){ wc = null; wg = null; SPIN = null; REVEAL = null; $("#after").classList.remove("on"); $("#shade").classList.remove("on"); }
 
-function wheelScreen(i, pin){
+function wheelScreen(i){
   N = GROUP.names.length - 1; POOL = Array(N).fill(""); SEG = 360 / N; base = rand(360);   // one mystery present per other person
   show(`<div class="turn"><small>${esc(GROUP.names[i])}'s turn</small><h1>Who's your Christmas friend?</h1></div>
     <canvas id="wheel" role="img" aria-label="Prize wheel of ${N} mystery presents"></canvas>
@@ -831,7 +856,7 @@ function wheelScreen(i, pin){
   const go = async (power = .6) => {
     if(busy) return; busy = true; $("#spin").disabled = true;
     let r;
-    try{ r = await API.spin(CODE, i, pin); }catch(e){ busy = false; $("#spin").disabled = false; toast(errMsg(e)); return; }
+    try{ r = await API.spin(CODE, i, TOKEN); }catch(e){ busy = false; $("#spin").disabled = false; toast(errMsg(e)); return; }
     const k = rand(N); POOL[k] = GROUP.names[r.target];   // any present can hide your person: the slice is random, the name is not
     if(!GROUP.done.includes(i)) GROUP.done.push(i);
     startSpin(k, power);

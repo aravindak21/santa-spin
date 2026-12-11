@@ -36,30 +36,38 @@ export function wrap(handler) {
 }
 export function newCode() { let s = ""; for (let i = 0; i < 6; i++) s += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]; return s; }
 
-// The whole draw is made once, at creation: a uniformly random derangement (nobody gets themselves,
-// everybody is picked exactly once). Spinning only reveals it, so two people spinning at the same
-// moment from different phones can never collide.
-export function derange(n) {
-  for (;;) {
+// The whole draw is made once, at creation. Rules: nobody gets themselves, everybody is picked exactly once,
+// and nobody gets someone from their own household (house[i] === house[j], null = lives alone).
+// Spinning only reveals it, so two people spinning at the same moment can never collide.
+export function feasible(n, house) {
+  const size = {}; house.forEach(h => { if (h != null) size[h] = (size[h] || 0) + 1; });
+  return Math.max(1, ...Object.values(size)) * 2 <= n;          // a valid draw exists iff no house is more than half the group
+}
+export function derange(n, house = Array(n).fill(null)) {
+  const ok = (i, j) => i !== j && !(house[i] != null && house[i] === house[j]);
+  for (let tries = 0; tries < 200000; tries++) {                // uniform: shuffle until every pair is allowed
     const p = [...Array(n).keys()];
     for (let i = n - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
-    if (p.every((v, i) => v !== i)) return p;
+    if (p.every((v, i) => ok(i, v))) return p;
+  }
+  for (;;) {                                                    // very tight groups: random greedy with restarts
+    const free = new Set([...Array(n).keys()]), p = Array(n); let dead = false;
+    const order = [...Array(n).keys()].sort(() => crypto.randomInt(3) - 1);
+    for (const i of order) { const c = [...free].filter(j => ok(i, j)); if (!c.length) { dead = true; break; } const j = c[crypto.randomInt(c.length)]; p[i] = j; free.delete(j); }
+    if (!dead) return p;
   }
 }
 
 export const validCode = c => typeof c === "string" && /^[A-Z0-9]{6}$/.test(c);
 export async function loadGroup(code) { return validCode(code) ? await redis().get(`g:${code}`) : null; }
-const hashPin = (code, i, pin) => crypto.createHash("sha256").update(`${process.env.PIN_SALT || "santa-spin"}|${code}|${i}|${pin}`).digest("hex");
-
-// "set" = first time, PIN saved now; "ok" = matches; "wrong"; "locked" after 5 misses (10 min); "bad" = not 4 digits.
-export async function checkPin(code, i, pin) {
-  if (typeof pin !== "string" || !/^\d{4}$/.test(pin)) return "bad";
-  const R = redis(), fk = `g:${code}:fail:${i}`;
-  if (Number((await R.get(fk)) || 0) >= 5) return "locked";
-  const h = hashPin(code, i, pin);
-  if ((await R.hsetnx(`g:${code}:pins`, String(i), h)) === 1) { await R.expire(`g:${code}:pins`, TTL); return "set"; }
-  if ((await R.hget(`g:${code}:pins`, String(i))) === h) { await R.del(fk); return "ok"; }
-  await R.incr(fk); await R.expire(fk, 600);
-  return "wrong";
+// Who is who: the first phone to join as a name owns it (a random device token kept on that phone).
+// "new" = just claimed now, "ok" = this phone already owns it, "taken" = another phone does, "bad" = no token.
+export const validToken = t => typeof t === "string" && /^[a-f0-9]{24,64}$/.test(t);
+export async function claim(code, i, token) {
+  if (!validToken(token)) return "bad";
+  const R = redis();
+  if ((await R.hsetnx(`g:${code}:claims`, String(i), token)) === 1) { await R.expire(`g:${code}:claims`, TTL); return "new"; }
+  return (await R.hget(`g:${code}:claims`, String(i))) === token ? "ok" : "taken";
 }
+export async function owns(code, i, token) { return validToken(token) && (await redis().hget(`g:${code}:claims`, String(i))) === token; }
 export async function doneSet(code) { return ((await redis().smembers(`g:${code}:done`)) || []).map(Number); }
