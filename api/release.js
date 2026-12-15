@@ -1,6 +1,8 @@
-// Let go of a name before spinning: "that's not me" (your own phone), or the organiser unlocking someone
-// who changed phones. Never after that person has spun, so nobody can take over a name to peek at its result.
-import { redis, send, wrap, body, loadGroup, owns, doneSet } from "./_lib.js";
+// Let go of a name: "that's not me" on your own phone (only before you spin), or the organiser unlocking
+// someone's name (e.g. a wrong tap). If that name has already spun, the organiser can still unlock it, so
+// the real person can open it on their own phone, but it's marked as reopened for everyone to see,
+// so an unlock can never be a quiet way to peek. The draw itself never changes.
+import { redis, send, wrap, body, loadGroup, owns, doneSet, TTL } from "./_lib.js";
 export default wrap(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "METHOD" });
   const { g: code, i, token, who } = body(req);
@@ -10,7 +12,9 @@ export default wrap(async (req, res) => {
   const self = who === i;
   if (!(await owns(code, i, token))) return send(res, 403, { error: "TAKEN" });
   if (!self && i !== g.organiser) return send(res, 403, { error: "NOT_ORGANISER" });
-  if ((await doneSet(code)).includes(who)) return send(res, 409, { error: "ALREADY_DREW" });
+  const spun = (await doneSet(code)).includes(who);
+  if (spun && self) return send(res, 409, { error: "ALREADY_DREW" });
   await redis().hdel(`g:${code}:claims`, String(who));
-  send(res, 200, { ok: true });
+  if (spun) { await redis().sadd(`g:${code}:reopened`, String(who)); await redis().expire(`g:${code}:reopened`, TTL); }
+  send(res, 200, { ok: true, reopened: spun });
 });

@@ -609,14 +609,15 @@ const Local = (() => {
     async create(names, organiser, houses){ await wait(); if(!feasible(names.length, houses)) fail("HOUSES");
       const d = db(), chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let code = ""; for(let i = 0; i < 6; i++) code += chars[rand(chars.length)];
       d.groups[code] = { names, organiser, house: houses, target: derangeHouses(names.length, houses), claims: {}, done: [] }; save(d); return { code }; },
-    async group(g){ await wait(); const G = get(db(), g); return { names: G.names, organiser: G.organiser, house: G.house, done: G.done, claimed: Object.keys(G.claims).map(Number) }; },
+    async group(g){ await wait(); const G = get(db(), g); return { names: G.names, organiser: G.organiser, house: G.house, done: G.done, claimed: Object.keys(G.claims).map(Number), reopened: G.reopened || [] }; },
     async turn(g, i, token){ await wait(); const d = db(), G = get(d, g);
       if(G.claims[i] == null) G.claims[i] = token; else if(G.claims[i] !== token) fail("TAKEN"); save(d);
       return G.done.includes(i) ? { done: true, target: G.target[i] } : { done: false }; },
     async spin(g, i, token){ await wait(); const d = db(), G = get(d, g); if(G.claims[i] !== token) fail("TAKEN");
       if(!G.done.includes(i)) G.done.push(i); save(d); return { target: G.target[i] }; },
     async release(g, i, token, who){ await wait(); const d = db(), G = get(d, g); if(G.claims[i] !== token) fail("TAKEN");
-      if(who !== i && i !== G.organiser) fail("NOT_ORGANISER"); if(G.done.includes(who)) fail("ALREADY_DREW"); delete G.claims[who]; save(d); return { ok: true }; },
+      if(who !== i && i !== G.organiser) fail("NOT_ORGANISER"); const spun = G.done.includes(who); if(spun && who === i) fail("ALREADY_DREW");
+      delete G.claims[who]; if(spun){ G.reopened = [...new Set([...(G.reopened || []), who])]; } save(d); return { ok: true, reopened: spun }; },
     async reset(g, i, token){ await wait(); const d = db(), G = get(d, g); if(i !== G.organiser) fail("NOT_ORGANISER"); if(G.claims[i] !== token) fail("TAKEN");
       G.target = derangeHouses(G.names.length, G.house); G.claims = {}; G.done = []; save(d); return { ok: true }; },
   };
@@ -833,7 +834,7 @@ async function forest(){
       : `${d} down, ${n - d} to go! Tap your tree to take your turn.`;
     return `<div class="prog"><div class="bar"><i style="width:${d / n * 100}%"></i></div><b>${d}/${n}</b></div>
       ${mascot(msg)}
-      <div class="forest" id="trees">${GROUP.names.map((nm, i) => `<button class="tree ${GROUP.done.includes(i) ? "done" : ""} ${me && me.i === i ? "me" : ""}" data-i="${i}" aria-label="${esc(nm)}${i === GROUP.organiser ? ", organiser" : ""}${GROUP.done.includes(i) ? ", has drawn" : ""}">${i === GROUP.organiser ? '<em class="org" title="Organiser">🎅</em>' : ""}${TREE(GROUP.done.includes(i))}<span>${esc(nm)}</span></button>`).join("")}</div>
+      <div class="forest" id="trees">${GROUP.names.map((nm, i) => `<button class="tree ${GROUP.done.includes(i) ? "done" : ""} ${me && me.i === i ? "me" : ""}" data-i="${i}" aria-label="${esc(nm)}${i === GROUP.organiser ? ", organiser" : ""}${GROUP.done.includes(i) ? ", has drawn" : ""}">${i === GROUP.organiser ? '<em class="org" title="Organiser">🎅</em>' : ""}${(GROUP.reopened || []).includes(i) ? '<em class="org" style="right:auto;left:-4px" title="Unlocked by the organiser">🔓</em>' : ""}${TREE(GROUP.done.includes(i))}<span>${esc(nm)}</span></button>`).join("")}</div>
       <p class="hint">Lit trees have already drawn. Your tree has a white outline on your phone. Tap it again any time to peek.</p>
       <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn ghost light small" id="invite">🔗 Invite link</button>
@@ -873,29 +874,32 @@ function problem(e){
 /* ---- organiser tools: only for the organiser on their own phone. No way to see pairs. ---- */
 const isOrganiser = () => { const me = myself(); return !!(me && GROUP && me.i === GROUP.organiser); };
 function organiserCard(){
-  const status = i => i === GROUP.organiser ? "you" : GROUP.done.includes(i) ? "spun" : GROUP.claimed.includes(i) ? "joined" : "not joined yet";
+  const reopened = GROUP.reopened || [];
+  const status = i => i === GROUP.organiser ? "you" : !GROUP.claimed.includes(i) ? (reopened.includes(i) ? "unlocked 🔓" : "not joined yet") : GROUP.done.includes(i) ? "spun" : "joined";
   return `<div class="card stack" style="margin-top:18px">
     <h2>🎅 Organiser tools</h2>
     <p class="sub">Someone tapped the wrong name, or wants to use a different phone? Pick their name, then slide to unlock it.</p>
-    <div class="chips" id="pinChips">${GROUP.names.map((n, i) => `<button class="chip ${status(i) === "joined" ? "" : "no"}" data-i="${i}">${esc(n)}<small>${status(i)}</small></button>`).join("")}</div>
+    <div class="chips" id="pinChips">${GROUP.names.map((n, i) => `<button class="chip ${["joined", "spun"].includes(status(i)) ? "" : "no"}" data-i="${i}">${esc(n)}<small>${status(i)}</small></button>`).join("")}</div>
+    <div class="warn" id="unlockNote" hidden></div>
     ${sliderHTML("unlockSlider", "Pick a name first")}
-    <p class="sub" style="font-size:13px">You're playing too, so you can't see anyone's pair. Names can't be unlocked after that person has spun, so nobody can peek at their result.</p>
+    <p class="sub" style="font-size:13px">You're playing too, so you can't see anyone's pair. If you unlock someone who already spun, everyone sees a 🔓 on their tree.</p>
   </div>`;
 }
 function wireOrganiser(){
   let pick = null; const me = myself(), sl = $("#unlockSlider");
   sl.classList.add("off");
   const why = i => i === GROUP.organiser ? "That's you! Use 'Let go of this name' instead."
-    : GROUP.done.includes(i) ? `${GROUP.names[i]} has already spun, so their name stays locked to their phone.`
-    : !GROUP.claimed.includes(i) ? `${GROUP.names[i]} hasn't joined yet, so there's nothing to unlock. They can just tap their tree.` : null;
+    : !GROUP.claimed.includes(i) ? `${GROUP.names[i]} isn't locked to any phone, so there's nothing to unlock. They can just tap their tree.` : null;
   $("#pinChips").onclick = e => {
     const c = e.target.closest(".chip"); if(!c) return; const i = +c.dataset.i, w = why(i);
     if(w){ SFX.oops(); return toast(w); }
     view.querySelectorAll("#pinChips .chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); pick = i; SFX.tap();
     sl.classList.remove("off"); sl.querySelector(".slabel").textContent = `Slide to unlock ${GROUP.names[i]}`;
+    const note = $("#unlockNote"); note.hidden = !GROUP.done.includes(i);
+    note.innerHTML = `<b>${esc(GROUP.names[i])} has already spun.</b> Unlocking lets the real ${esc(GROUP.names[i])} open this tree on their own phone and see the same result. The pairs don't change. Everyone will see a 🔓 on this tree.`;
   };
   sl.addEventListener("blocked", () => { SFX.oops(); toast("Pick the person to unlock first."); });
-  slideToConfirm(sl, async () => { try{ await API.release(CODE, me.i, TOKEN, pick); toast(`${GROUP.names[pick]} can now join from any phone.`); forest(); }catch(e){ toast(errMsg(e)); forest(); } });
+  slideToConfirm(sl, async () => { try{ await API.release(CODE, me.i, TOKEN, pick); toast(`${GROUP.names[pick]} is unlocked. They can now open their tree on their own phone.`); forest(); }catch(e){ toast(errMsg(e)); forest(); } });
 }
 
 /* ---- start over: a popup that asks "are you sure?" ---- */
